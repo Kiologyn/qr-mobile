@@ -1,0 +1,48 @@
+# iOS: сборка и интеграционные тесты в симуляторе на macOS-раннере.
+# В приватном репозитории минута macOS списывается примерно как 10 минут
+# Linux, поэтому запуск только вручную (Actions → iOS → Run workflow)
+# и на теги версий v*.
+name: iOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+env:
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Запустить симулятор iPhone
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
+          echo "Симулятор: $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Интеграционные тесты
+        run: |
+          flutter drive -d "${{ steps.sim.outputs.udid }}" \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/app_test.dart
+      - name: Проверка release-сборки без подписи
+        run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: build/screenshots/
+          retention-days: 14

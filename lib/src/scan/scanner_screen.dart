@@ -1,0 +1,305 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../gallery/gallery_screen.dart';
+import '../payload/qr_payload.dart';
+import '../result/result_sheet.dart';
+import 'frame_painter.dart';
+import 'geometry.dart';
+import 'lock_on.dart';
+
+class ScannerScreen extends StatefulWidget {
+  const ScannerScreen({super.key});
+
+  @override
+  State<ScannerScreen> createState() => _ScannerScreenState();
+}
+
+class _ScannerScreenState extends State<ScannerScreen>
+    with WidgetsBindingObserver {
+  final _controller = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+    detectionTimeoutMs: 100,
+  );
+  final _tracker = LockOnTracker();
+  Timer? _lostTimer;
+
+  Size _viewSize = Size.zero;
+  List<Offset>? _target;
+  bool _locked = false;
+
+  /// Камера нужна, только когда сверху нет формы и экрана с фото.
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lostTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!_busy && _tracker.checkLost(DateTime.now()) && mounted) {
+        setState(() => _target = null);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _lostTimer?.cancel();
+    unawaited(_controller.dispose());
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Своя обработка вместо встроенной в MobileScanner: та включает камеру
+    // при любом возврате в приложение, даже под открытой формой.
+    if (!_controller.value.hasCameraPermission) return;
+    switch (state) {
+      case AppLifecycleState.inactive:
+        if (!_busy) unawaited(_controller.stop());
+      case AppLifecycleState.resumed:
+        if (!_busy) unawaited(_controller.start());
+      case _:
+        break;
+    }
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_busy || _viewSize.isEmpty || capture.size.isEmpty) return;
+    // Кадр анализа и превью могут иметь разное разрешение: углы переводятся
+    // в доли кадра анализа, а затем вписываются по размеру превью.
+    final preview = _controller.value.size;
+    final frame = preview.isEmpty ? capture.size : preview;
+    final sx = frame.width / capture.size.width;
+    final sy = frame.height / capture.size.height;
+    final codes = [
+      for (final b in capture.barcodes)
+        if (b.rawValue != null && b.corners.length == 4)
+          (
+            b.rawValue!,
+            mapPoints(
+              [for (final p in b.corners) Offset(p.dx * sx, p.dy * sy)],
+              frame,
+              _viewSize,
+              BoxFit.cover,
+            ),
+          ),
+    ].where((c) => c.$2.length == 4).toList();
+    if (codes.isEmpty) return;
+
+    final i = nearestTo([
+      for (final c in codes) c.$2,
+    ], _viewSize.center(Offset.zero));
+    final (value, quad) = codes[i];
+    final locked = _tracker.onDetected(value, DateTime.now());
+    setState(() => _target = quad);
+    if (locked) unawaited(_openResult(value));
+  }
+
+  Future<void> _openResult(String value) async {
+    _busy = true;
+    setState(() => _locked = true);
+    unawaited(HapticFeedback.mediumImpact());
+    // Пауза оставляет на экране последний кадр с захваченным кодом.
+    await _controller.pause();
+    if (!mounted) return;
+    await showResultSheet(context, QrPayload.parse(value));
+    if (!mounted) return;
+    _resume();
+  }
+
+  void _resume() {
+    _tracker.reset();
+    setState(() {
+      _target = null;
+      _locked = false;
+    });
+    _busy = false;
+    unawaited(_controller.start());
+  }
+
+  Future<void> _pickImage() async {
+    if (_busy) return;
+    _busy = true;
+    await _controller.stop();
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        requestFullMetadata: false,
+      );
+      if (file != null && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => GalleryScreen(imagePath: file.path),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) _resume();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            _viewSize = constraints.biggest;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                MobileScanner(
+                  controller: _controller,
+                  fit: BoxFit.cover,
+                  useAppLifecycleState: false,
+                  onDetect: _onDetect,
+                  placeholderBuilder: (_) =>
+                      const ColoredBox(color: Colors.black),
+                  errorBuilder: (context, error) => _CameraError(
+                    error: error,
+                    onRetry: () => unawaited(_controller.start()),
+                  ),
+                ),
+                IgnorePointer(
+                  child: AnimatedScanFrame(target: _target, locked: _locked),
+                ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: AnimatedOpacity(
+                        opacity: _target == null ? 1 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: const _Hint('Наведите камеру на QR-код'),
+                      ),
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: _RoundButton(
+                        key: const Key('gallery-button'),
+                        icon: Icons.photo_library_outlined,
+                        tooltip: 'Открыть фото',
+                        onPressed: _pickImage,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(text, style: const TextStyle(color: Colors.white)),
+      ),
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black54,
+        shape: const CircleBorder(side: BorderSide(color: Colors.white24)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: 60,
+            child: Icon(icon, color: Colors.white, size: 28),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CameraError extends StatelessWidget {
+  const _CameraError({required this.error, required this.onRetry});
+
+  final MobileScannerException error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.no_photography_outlined,
+                color: Colors.white70,
+                size: 48,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                denied
+                    ? 'Нет доступа к камере.\nРазрешите его в настройках '
+                          'приложения или откройте фото из галереи.'
+                    : 'Камера недоступна.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: onRetry,
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                child: const Text('Повторить'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,186 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:qr/qr.dart' as qr;
+import 'package:qr_mobile/main.dart';
+import 'package:qr_mobile/src/gallery/gallery_screen.dart';
+import 'package:qr_mobile/src/scan/code_detector.dart';
+import 'package:qr_mobile/src/scan/frame_painter.dart';
+
+/// Код на тестовой картинке: содержимое и ожидаемый прямоугольник в пикселях.
+class PlacedCode {
+  const PlacedCode(this.value, this.rect);
+
+  final String value;
+  final Rect rect;
+}
+
+const _module = 12;
+
+img.Image renderQr(String data) {
+  final code = qr.QrCode(payload: qr.QrPayload.fromString(data));
+  final image = qr.QrImage(code);
+  final size = code.moduleCount * _module;
+  final out = img.Image(width: size, height: size);
+  img.fill(out, color: img.ColorRgb8(255, 255, 255));
+  for (var r = 0; r < code.moduleCount; r++) {
+    for (var c = 0; c < code.moduleCount; c++) {
+      if (!image.isDark(r, c)) continue;
+      img.fillRect(
+        out,
+        x1: c * _module,
+        y1: r * _module,
+        x2: (c + 1) * _module - 1,
+        y2: (r + 1) * _module - 1,
+        color: img.ColorRgb8(0, 0, 0),
+      );
+    }
+  }
+  return out;
+}
+
+/// Фото 1200x1800 с тремя QR-кодами в разных местах.
+Future<(String, List<PlacedCode>)> makeTestImage() async {
+  final canvas = img.Image(width: 1200, height: 1800);
+  img.fill(canvas, color: img.ColorRgb8(235, 235, 230));
+  final contents = [
+    (const Offset(80, 120), 'https://example.com/first'),
+    (const Offset(640, 760), 'WIFI:T:WPA;S:Дом;P:пароль123;;'),
+    (const Offset(120, 1300), 'Просто текст'),
+  ];
+  final placed = <PlacedCode>[];
+  for (final (pos, value) in contents) {
+    final code = renderQr(value);
+    img.compositeImage(
+      canvas,
+      code,
+      dstX: pos.dx.toInt(),
+      dstY: pos.dy.toInt(),
+    );
+    placed.add(
+      PlacedCode(
+        value,
+        Rect.fromLTWH(
+          pos.dx,
+          pos.dy,
+          code.width.toDouble(),
+          code.height.toDouble(),
+        ),
+      ),
+    );
+  }
+  final dir = await getTemporaryDirectory();
+  final file = File('${dir.path}/it_three_codes.png');
+  await file.writeAsBytes(img.encodePng(canvas));
+  return (file.path, placed);
+}
+
+/// На iOS-симуляторе Vision не работает (ограничение Apple), поэтому там
+/// распознавание подменяется заранее известными координатами.
+class KnownCodesDetector implements CodeDetector {
+  KnownCodesDetector(this.codes);
+
+  final List<PlacedCode> codes;
+
+  @override
+  Future<List<DetectedCode>> detect(String imagePath) async => [
+    for (final c in codes)
+      DetectedCode(c.value, [
+        c.rect.topLeft,
+        c.rect.topRight,
+        c.rect.bottomRight,
+        c.rect.bottomLeft,
+      ]),
+  ];
+}
+
+bool get _realRecognition => Platform.isAndroid;
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  var surfaceConverted = false;
+
+  Future<void> screenshot(WidgetTester tester, String name) async {
+    if (Platform.isAndroid && !surfaceConverted) {
+      await binding.convertFlutterSurfaceToImage();
+      surfaceConverted = true;
+    }
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot(name);
+  }
+
+  Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
+    final end = DateTime.now().add(const Duration(seconds: 20));
+    while (finder.evaluate().isEmpty) {
+      if (DateTime.now().isAfter(end)) {
+        fail('Не дождались: $finder');
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets(
+    'распознавание на фото находит все три кода с правильными углами',
+    (tester) async {
+      final (path, placed) = await makeTestImage();
+      final found = await MobileScannerDetector().detect(path);
+      expect(
+        found.map((c) => c.value).toSet(),
+        placed.map((c) => c.value).toSet(),
+      );
+      for (final p in placed) {
+        final c = found.singleWhere((c) => c.value == p.value);
+        final tolerance = _module * 1.5;
+        expect((c.corners[0] - p.rect.topLeft).distance, lessThan(tolerance));
+        expect(
+          (c.corners[2] - p.rect.bottomRight).distance,
+          lessThan(tolerance),
+        );
+      }
+    },
+    skip: !_realRecognition,
+  );
+
+  testWidgets('экран фото: три рамки, выбор кода нажатием', (tester) async {
+    final (path, placed) = await makeTestImage();
+    await tester.pumpWidget(
+      QrApp(
+        home: GalleryScreen(
+          imagePath: path,
+          detector: _realRecognition ? null : KnownCodesDetector(placed),
+        ),
+      ),
+    );
+    await pumpUntil(tester, find.text('Найдено кодов: 3. Нажмите на нужный'));
+    final painter = tester.widget<CustomPaint>(
+      find.byKey(const Key('code-frames')),
+    );
+    expect((painter.painter! as CodeFramesPainter).frames, hasLength(3));
+    await screenshot(tester, '01_gallery_three_codes');
+
+    // Нажимаем в центр второго кода (Wi-Fi), пересчитав координаты под экран.
+    final view = tester.getSize(find.byType(GalleryScreen));
+    final scale = (view.width / 1200).clamp(0, view.height / 1800).toDouble();
+    final dx = (view.width - 1200 * scale) / 2;
+    final dy = (view.height - 1800 * scale) / 2;
+    final center = placed[1].rect.center;
+    await tester.tapAt(Offset(center.dx * scale + dx, center.dy * scale + dy));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Сеть Wi-Fi'), findsOneWidget);
+    expect(find.text('Дом'), findsOneWidget);
+    expect(find.text('пароль123'), findsOneWidget);
+    await screenshot(tester, '02_wifi_result');
+  });
+
+  testWidgets('приложение запускается, есть кнопка галереи', (tester) async {
+    await tester.pumpWidget(const QrApp());
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byKey(const Key('gallery-button')), findsOneWidget);
+    await screenshot(tester, '03_scanner_start');
+  });
+}
