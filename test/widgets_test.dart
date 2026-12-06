@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_mobile/l10n/l10n.dart';
 import 'package:qr_mobile/main.dart';
 import 'package:qr_mobile/src/gallery/gallery_screen.dart';
 import 'package:qr_mobile/src/payload/qr_payload.dart';
@@ -62,6 +63,9 @@ DetectedCode code(String value, double x, double y) => DetectedCode(value, [
 Future<void> pumpResult(WidgetTester tester, String raw, {QrActions? actions}) {
   return tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('ru'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: ResultSheet(
           payload: QrPayload.parse(raw),
@@ -220,6 +224,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         QrApp(
+          locale: const Locale('ru'),
           home: GalleryScreen(
             imagePath: 'x.jpg',
             detector: FakeDetector(codes),

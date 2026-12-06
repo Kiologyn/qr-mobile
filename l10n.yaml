@@ -1,0 +1,7 @@
+# Строки интерфейса: lib/l10n/app_<язык>.arb, основной — английский.
+# Код генерируется командой `flutter gen-l10n` (и автоматически при сборке).
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/gen
+output-localization-file: app_localizations.dart
+nullable-getter: false

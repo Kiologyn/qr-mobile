@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "QRスキャナー";
+"NSCameraUsageDescription" = "QRコードをスキャンするためにカメラを使用します。";
+"NSPhotoLibraryUsageDescription" = "選択した画像からQRコードを探すために、写真へのアクセスが必要です。";

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_mobile/l10n/l10n.dart';
 import 'package:qr_mobile/src/history/history_screen.dart';
 import 'package:qr_mobile/src/history/history_store.dart';
 
@@ -96,6 +97,9 @@ void main() {
 
     Future<void> pump(WidgetTester tester, HistoryStore h) => tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: HistoryScreen(store: h, now: () => now),
       ),
     );

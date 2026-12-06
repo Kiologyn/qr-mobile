@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/l10n.dart';
 
 import '../payload/qr_payload.dart';
 import '../result/qr_actions.dart';
@@ -33,19 +36,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _confirmClear() async {
+    final l = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Очистить историю?'),
-        content: const Text('Все отсканированные коды будут удалены.'),
+        title: Text(l.historyClearTitle),
+        content: Text(l.historyClearBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Отмена'),
+            child: Text(l.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Очистить'),
+            child: Text(l.clear),
           ),
         ],
       ),
@@ -59,9 +63,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('Запись удалена'),
+          content: Text(context.l10n.historyEntryDeleted),
           action: SnackBarAction(
-            label: 'Отменить',
+            label: context.l10n.undo,
             onPressed: () => unawaited(widget.store.restore(entry, index)),
           ),
         ),
@@ -76,11 +80,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final entries = widget.store.entries;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('История'),
+            title: Text(context.l10n.history),
             actions: [
               if (entries.isNotEmpty)
                 IconButton(
-                  tooltip: 'Очистить историю',
+                  tooltip: context.l10n.historyClearTooltip,
                   icon: const Icon(Icons.delete_sweep_outlined),
                   onPressed: _confirmClear,
                 ),
@@ -99,7 +103,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       onDismissed: (_) => _removed(entry, i),
                       child: _EntryTile(
                         entry: entry,
-                        time: _formatTime(entry.time, widget.now()),
+                        time: _formatTime(
+                          context.l10n,
+                          entry.time,
+                          widget.now(),
+                        ),
                         onTap: () => showResultSheet(
                           context,
                           QrPayload.parse(entry.value),
@@ -115,19 +123,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
-/// «Сегодня, 14:05», «Вчера, 09:12» или «05.12.2026, 14:05».
-String _formatTime(DateTime time, DateTime now) {
-  String two(int n) => n.toString().padLeft(2, '0');
+/// «Сегодня, 14:05», «Вчера, 09:12» или «05.12.2026, 14:05» — в формате
+/// языка интерфейса.
+String _formatTime(AppLocalizations l, DateTime time, DateTime now) {
   final t = time.toLocal();
   final n = now.toLocal();
   final day = DateTime(t.year, t.month, t.day);
   final today = DateTime(n.year, n.month, n.day);
-  final hm = '${two(t.hour)}:${two(t.minute)}';
+  final hm = DateFormat.Hm(l.localeName).format(t);
   final days = today.difference(day).inHours ~/ 24;
   return switch (days) {
-    0 => 'Сегодня, $hm',
-    1 => 'Вчера, $hm',
-    _ => '${two(t.day)}.${two(t.month)}.${t.year}, $hm',
+    0 => l.todayAt(hm),
+    1 => l.yesterdayAt(hm),
+    _ => '${DateFormat.yMd(l.localeName).format(t)}, $hm',
   };
 }
 
@@ -146,7 +154,8 @@ class _EntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final payload = QrPayload.parse(entry.value);
-    final (icon, title) = payloadHeader(payload);
+    final l = context.l10n;
+    final (icon, title) = payloadHeader(l, payload);
     return ListTile(
       onTap: onTap,
       leading: CircleAvatar(
@@ -155,7 +164,7 @@ class _EntryTile extends StatelessWidget {
         child: Icon(icon),
       ),
       title: Text(
-        payloadSummary(payload),
+        payloadSummary(l, payload),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
@@ -199,12 +208,12 @@ class _Empty extends StatelessWidget {
             Icon(Icons.history, size: 48, color: color),
             const SizedBox(height: 16),
             Text(
-              'История пуста',
+              context.l10n.historyEmpty,
               style: theme.textTheme.titleMedium?.copyWith(color: color),
             ),
             const SizedBox(height: 4),
             Text(
-              'Здесь появятся отсканированные коды',
+              context.l10n.historyEmptyHint,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: color),
             ),

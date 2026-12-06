@@ -157,6 +157,7 @@ void main() {
     final (path, placed) = await makeTestImage();
     await tester.pumpWidget(
       QrApp(
+        locale: const Locale('ru'),
         home: GalleryScreen(
           imagePath: path,
           detector: _realRecognition ? null : KnownCodesDetector(placed),
@@ -192,6 +193,7 @@ void main() {
     // должен вернуть «не открылось», а форма — предложить замену.
     await tester.pumpWidget(
       QrApp(
+        locale: const Locale('ru'),
         home: Scaffold(
           body: ResultSheet(
             payload: QrPayload.parse('tg://resolve?domain=telegram'),
@@ -220,7 +222,12 @@ void main() {
     );
     await store.add('tg://resolve?domain=telegram', now: now);
     await store.add('https://example.com/first', now: now);
-    await tester.pumpWidget(QrApp(home: HistoryScreen(store: store)));
+    await tester.pumpWidget(
+      QrApp(
+        locale: const Locale('ru'),
+        home: HistoryScreen(store: store),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('https://example.com/first'), findsOneWidget);
     expect(find.text('Дом'), findsOneWidget);
@@ -230,7 +237,7 @@ void main() {
   testWidgets('приложение запускается, есть кнопки галереи и истории', (
     tester,
   ) async {
-    await tester.pumpWidget(const QrApp());
+    await tester.pumpWidget(const QrApp(locale: Locale('ru')));
     await tester.pump(const Duration(seconds: 2));
     expect(find.byKey(const Key('gallery-button')), findsOneWidget);
     expect(find.byKey(const Key('history-button')), findsOneWidget);

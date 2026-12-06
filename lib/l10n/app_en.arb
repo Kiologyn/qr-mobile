@@ -1,0 +1,124 @@
+{
+  "@@locale": "en",
+  "appTitle": "QR Scanner",
+  "cameraNoPermission": "No camera access.\nAllow it in the app settings or open a photo from the gallery.",
+  "cameraUnavailable": "Camera is unavailable.",
+  "retry": "Retry",
+  "history": "History",
+  "openPhoto": "Open photo",
+  "galleryLoadError": "Couldn't open the image",
+  "galleryNoCode": "No QR code found in the image",
+  "galleryPickCode": "Codes found: {count}. Tap the one you need",
+  "@galleryPickCode": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyClearTitle": "Clear history?",
+  "historyClearBody": "All scanned codes will be deleted.",
+  "cancel": "Cancel",
+  "clear": "Clear",
+  "historyEntryDeleted": "Entry deleted",
+  "undo": "Undo",
+  "historyClearTooltip": "Clear history",
+  "historyEmpty": "History is empty",
+  "historyEmptyHint": "Scanned codes will appear here",
+  "todayAt": "Today, {time}",
+  "@todayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "yesterdayAt": "Yesterday, {time}",
+  "@yesterdayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceText": "Source text",
+  "copy": "Copy",
+  "copied": "Copied",
+  "share": "Share",
+  "open": "Open",
+  "openIn": "Open in {app}",
+  "@openIn": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "openInApp": "Open in app",
+  "connect": "Connect",
+  "copyPassword": "Copy password",
+  "addContact": "Add to contacts",
+  "call": "Call",
+  "sendEmail": "Send email",
+  "writeSms": "Write SMS",
+  "sendSms": "Send SMS",
+  "openMap": "Open in Maps",
+  "addToCalendar": "Add to calendar",
+  "openFailedTitle": "Couldn't open",
+  "appNotInstalled": "{app} is not installed.",
+  "@appNotInstalled": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "noAppForLink": "No app found that can open this link.",
+  "close": "Close",
+  "openInBrowser": "Open in browser",
+  "install": "Install",
+  "noAppForAction": "No app found for this action",
+  "actionFailed": "Couldn't complete the action",
+  "typeUrl": "Link",
+  "typeAppLink": "App link",
+  "typeWifi": "Wi-Fi network",
+  "typeContact": "Contact",
+  "typePhone": "Phone",
+  "typeSms": "SMS",
+  "typeEmail": "Email",
+  "typeGeo": "Location",
+  "typeEvent": "Event",
+  "typeText": "Text",
+  "fieldUrl": "Address",
+  "fieldAddress": "Address",
+  "fieldNetwork": "Network",
+  "fieldSecurity": "Security",
+  "securityOpen": "No password",
+  "fieldPassword": "Password",
+  "fieldHidden": "Hidden network",
+  "yes": "Yes",
+  "fieldName": "Name",
+  "fieldOrganization": "Organization",
+  "fieldJobTitle": "Job title",
+  "fieldPhone": "Phone",
+  "fieldEmail": "Email",
+  "fieldWebsite": "Website",
+  "fieldNote": "Note",
+  "fieldNumber": "Number",
+  "fieldMessage": "Message",
+  "fieldTo": "To",
+  "fieldSubject": "Subject",
+  "fieldCoordinates": "Coordinates",
+  "fieldPlace": "Place",
+  "fieldTitle": "Title",
+  "fieldStart": "Start",
+  "fieldEnd": "End",
+  "fieldDescription": "Description",
+  "appYandexMaps": "Yandex Maps",
+  "appYandexNavi": "Yandex Navigator",
+  "appBitcoin": "Bitcoin payment",
+  "appEthereum": "Ethereum payment",
+  "appTorrent": "Torrent",
+  "appOtp": "Two-factor authentication key",
+  "appSip": "SIP call"
+}

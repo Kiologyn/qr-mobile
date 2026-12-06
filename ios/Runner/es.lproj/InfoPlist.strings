@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Escáner QR";
+"NSCameraUsageDescription" = "La cámara se usa para escanear códigos QR.";
+"NSPhotoLibraryUsageDescription" = "El acceso a las fotos es necesario para buscar un código QR en la imagen seleccionada.";

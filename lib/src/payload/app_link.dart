@@ -7,12 +7,16 @@ class KnownApp {
     this.androidPackage,
     this.iosAppId,
     this.isBrand = true,
+    this.id,
   });
 
   /// Название приложения (`Telegram`) или, если [isBrand] = false,
-  /// описание содержимого (`Bitcoin-платёж`): такие ссылки открывает
-  /// любое подходящее приложение.
+  /// описание содержимого (`Bitcoin payment`): такие ссылки открывает
+  /// любое подходящее приложение. Названия с [id] переводятся в интерфейсе.
   final String title;
+
+  /// Ключ перевода названия; null — название одинаково на всех языках.
+  final String? id;
 
   /// Пакет в Google Play: для кнопки «Установить» на Android.
   final String? androidPackage;
@@ -82,12 +86,14 @@ const _knownApps = <String, KnownApp>{
   'vk': _vk,
   'vkontakte': _vk,
   'yandexmaps': KnownApp(
-    'Яндекс Карты',
+    'Yandex Maps',
+    id: 'yandexmaps',
     androidPackage: 'ru.yandex.yandexmaps',
     iosAppId: '313877526',
   ),
   'yandexnavi': KnownApp(
-    'Яндекс Навигатор',
+    'Yandex Navigator',
+    id: 'yandexnavi',
     androidPackage: 'ru.yandex.yandexnavi',
     iosAppId: '474500851',
   ),
@@ -96,11 +102,11 @@ const _knownApps = <String, KnownApp>{
   'itms-appss': _appStore,
   'facetime': _faceTime,
   'facetime-audio': _faceTime,
-  'bitcoin': KnownApp('Bitcoin-платёж', isBrand: false),
-  'ethereum': KnownApp('Ethereum-платёж', isBrand: false),
-  'magnet': KnownApp('Торрент', isBrand: false),
-  'otpauth': KnownApp('Ключ двухфакторной аутентификации', isBrand: false),
-  'sip': KnownApp('SIP-звонок', isBrand: false),
+  'bitcoin': KnownApp('Bitcoin payment', isBrand: false, id: 'bitcoin'),
+  'ethereum': KnownApp('Ethereum payment', isBrand: false, id: 'ethereum'),
+  'magnet': KnownApp('Torrent', isBrand: false, id: 'torrent'),
+  'otpauth': KnownApp('Two-factor key', isBrand: false, id: 'otp'),
+  'sip': KnownApp('SIP call', isBrand: false, id: 'sip'),
 };
 
 /// Схемы, которые нельзя открывать из QR-кода: выполнение кода, доступ к

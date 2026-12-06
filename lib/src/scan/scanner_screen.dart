@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../l10n/l10n.dart';
 import '../gallery/gallery_screen.dart';
 import '../history/history_screen.dart';
 import '../history/history_store.dart';
@@ -200,7 +201,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                       child: _RoundButton(
                         key: const Key('history-button'),
                         icon: Icons.history,
-                        tooltip: 'История',
+                        tooltip: context.l10n.history,
                         onPressed: _openHistory,
                       ),
                     ),
@@ -214,7 +215,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                       child: _RoundButton(
                         key: const Key('gallery-button'),
                         icon: Icons.photo_library_outlined,
-                        tooltip: 'Открыть фото',
+                        tooltip: context.l10n.openPhoto,
                         onPressed: _pickImage,
                       ),
                     ),
@@ -286,9 +287,8 @@ class _CameraError extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 denied
-                    ? 'Нет доступа к камере.\nРазрешите его в настройках '
-                          'приложения или откройте фото из галереи.'
-                    : 'Камера недоступна.',
+                    ? context.l10n.cameraNoPermission
+                    : context.l10n.cameraUnavailable,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
@@ -296,7 +296,7 @@ class _CameraError extends StatelessWidget {
               OutlinedButton(
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                child: const Text('Повторить'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),
