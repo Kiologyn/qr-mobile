@@ -14,7 +14,10 @@ QR-код, форма с действиями по типу содержимог
 | `lib/src/scan/` | Экран камеры, захват кода (`lock_on.dart`), рамка и затемнение (`frame_painter.dart`), пересчёт координат (`geometry.dart`) |
 | `lib/src/gallery/` | Фото из галереи: нормализация (EXIF-поворот, уменьшение), выбор одного из нескольких кодов |
 | `lib/src/result/` | Форма результата и действия |
+| `lib/l10n/app_*.arb` | Строки интерфейса: en (основной), ru, es, zh, ja |
 | `android/.../MainActivity.kt` | Системные экраны Android: добавить Wi-Fi, контакт, событие |
+| `android/.../ScanTileService.kt` | Плитка «Сканер QR» в шторке быстрых настроек |
+| `tool/make_icons.dart` | Иконка приложения и плитки: вектор для Android, PNG для iOS и старых Android |
 
 Распознавание выполняет mobile_scanner: ML Kit на Android, Vision на iOS.
 
@@ -24,6 +27,13 @@ QR-код, форма с действиями по типу содержимог
 пакет и веб-адрес, сам intent не запускается; схемы `javascript:`, `file:`,
 `content:` и т.п. показываются как текст.
 
+## Языки
+
+Язык и тема (светлая/тёмная) берутся из настроек системы. На Android 13+ и
+iOS язык можно выбрать отдельно для приложения в системных настройках.
+Новая строка добавляется во все `lib/l10n/app_*.arb` сразу (это проверяет
+`test/l10n_test.dart`); код по ним генерирует `flutter gen-l10n`.
+
 ## Команды
 
 ```sh
@@ -31,6 +41,7 @@ flutter test                 # unit- и widget-тесты, без устройс
 flutter analyze
 flutter run                  # на подключённом Android-телефоне
 flutter build apk --release --split-per-abi
+dart run tool/make_icons.dart   # пересоздать иконки (--preview: крупные PNG в build/icons/)
 
 # интеграционные тесты со скриншотами в build/screenshots/
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart

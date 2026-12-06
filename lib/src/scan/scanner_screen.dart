@@ -42,10 +42,19 @@ class _ScannerScreenState extends State<ScannerScreen>
   /// Камера нужна, только когда сверху нет формы и экрана с фото.
   bool _busy = false;
 
+  /// Сигналы от Android: плитка в шторке нажата при уже открытом приложении.
+  static const _platform = MethodChannel('qr_mobile/intents');
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _platform.setMethodCallHandler((call) async {
+      if (call.method == 'openScanner' && mounted) {
+        // Закрыть форму, фото или историю: камера включится сама.
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
     _lostTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!_busy && _tracker.checkLost(DateTime.now()) && mounted) {
         setState(() => _target = null);
@@ -56,6 +65,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _platform.setMethodCallHandler(null);
     _lostTimer?.cancel();
     unawaited(_controller.dispose());
     if (widget.history == null) _history.dispose();
