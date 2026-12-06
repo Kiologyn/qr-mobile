@@ -27,11 +27,15 @@ class GalleryScreen extends StatefulWidget {
     required this.imagePath,
     this.detector,
     this.loader = _defaultLoader,
+    this.onResult,
   });
 
   final String imagePath;
   final CodeDetector? detector;
   final ImageLoader loader;
+
+  /// Вызывается с содержимым кода, когда открывается форма (для истории).
+  final void Function(String value)? onResult;
 
   @override
   State<GalleryScreen> createState() => _GalleryScreenState();
@@ -80,7 +84,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   Future<void> _open(int index) async {
     setState(() => _selected = index);
-    await showResultSheet(context, QrPayload.parse(_codes![index].value));
+    final value = _codes![index].value;
+    widget.onResult?.call(value);
+    await showResultSheet(context, QrPayload.parse(value));
   }
 
   void _onTap(Offset pos, Size viewSize) {

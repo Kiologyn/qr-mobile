@@ -28,9 +28,14 @@ class ResultSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (icon, title) = _header(payload);
+    final (icon, title) = payloadHeader(payload);
     final fields = _fields(payload);
-    final structured = payload is! TextPayload && payload is! UrlPayload;
+    final structured = switch (payload) {
+      TextPayload() || UrlPayload() => false,
+      // Для intent:// показываем, из чего собрана ссылка.
+      AppLinkPayload(:final raw, :final uri) => raw.trim() != uri.toString(),
+      _ => true,
+    };
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -88,7 +93,7 @@ class ResultSheet extends StatelessWidget {
   List<Widget> _buildActions(BuildContext context) {
     final primary = _primaryActions(context);
     final copyText = switch (payload) {
-      UrlPayload(:final uri) => uri.toString(),
+      UrlPayload(:final uri) || AppLinkPayload(:final uri) => uri.toString(),
       _ => payload.raw,
     };
     return [
@@ -140,6 +145,19 @@ class ResultSheet extends StatelessWidget {
           Icons.open_in_browser,
           'Открыть',
           () => run(() => actions.openUrl(uri)),
+        ),
+      ],
+      final AppLinkPayload link => [
+        _Action(
+          Icons.open_in_new,
+          switch (link.app) {
+            KnownApp(isBrand: true, :final title) => 'Открыть в $title',
+            _ => 'Открыть в приложении',
+          },
+          () => run(() async {
+            await _openAppLink(context, link);
+            return null;
+          }),
         ),
       ],
       final WifiPayload w => [
@@ -220,6 +238,50 @@ class ResultSheet extends StatelessWidget {
     };
   }
 
+  /// Открывает ссылку в приложении, а если его нет — предлагает
+  /// установить его или открыть веб-версию.
+  Future<void> _openAppLink(BuildContext context, AppLinkPayload link) async {
+    if (await actions.openAppLink(link.uri) || !context.mounted) return;
+    final install = actions.canInstall(link);
+    final web = link.webFallback;
+    final choice = await showDialog<_Fallback>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Не удалось открыть'),
+        content: Text(switch (link.app) {
+          KnownApp(isBrand: true, :final title) =>
+            'Приложение $title не установлено.',
+          _ => 'Не найдено приложение, которое открывает такие ссылки.',
+        }),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Закрыть'),
+          ),
+          if (web != null)
+            TextButton(
+              onPressed: () => Navigator.pop(c, _Fallback.web),
+              child: const Text('Открыть в браузере'),
+            ),
+          if (install)
+            FilledButton(
+              onPressed: () => Navigator.pop(c, _Fallback.install),
+              child: const Text('Установить'),
+            ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case _Fallback.web:
+        await _guard(context, () => actions.openUrl(web!));
+      case _Fallback.install:
+        await _guard(context, () => actions.openStore(link));
+      case null:
+        break;
+    }
+  }
+
   static Future<void> _guard(
     BuildContext context,
     Future<Object?> Function() f,
@@ -250,8 +312,13 @@ class ResultSheet extends StatelessWidget {
   }
 }
 
-(IconData, String) _header(QrPayload p) => switch (p) {
+/// Иконка и название типа содержимого.
+(IconData, String) payloadHeader(QrPayload p) => switch (p) {
   UrlPayload() => (Icons.link, 'Ссылка'),
+  AppLinkPayload(:final app) => (
+    Icons.apps,
+    app?.title ?? 'Ссылка на приложение',
+  ),
   WifiPayload() => (Icons.wifi, 'Сеть Wi-Fi'),
   ContactPayload() => (Icons.contact_page_outlined, 'Контакт'),
   PhonePayload() => (Icons.call, 'Телефон'),
@@ -262,8 +329,33 @@ class ResultSheet extends StatelessWidget {
   TextPayload() => (Icons.notes, 'Текст'),
 };
 
+/// Одна строка о содержимом: для списка истории.
+String payloadSummary(QrPayload p) {
+  final s = switch (p) {
+    UrlPayload(:final uri) => uri.toString(),
+    final AppLinkPayload link => link.readable,
+    WifiPayload(:final ssid) => ssid,
+    ContactPayload(:final name, :final phones, :final emails) =>
+      name ?? phones.firstOrNull ?? emails.firstOrNull ?? '',
+    PhonePayload(:final number) => number,
+    SmsPayload(:final number, :final body) =>
+      body == null ? number : '$number: $body',
+    EmailPayload(:final to, :final subject) =>
+      subject == null ? to : '$to: $subject',
+    GeoPayload(:final latitude, :final longitude, :final query) =>
+      query ?? '$latitude, $longitude',
+    final EventPayload e => [
+      if (e.summary.isNotEmpty) e.summary,
+      if (e.start != null) _formatDate(e.start!, e.allDay),
+    ].join(', '),
+    TextPayload(:final raw) => raw,
+  };
+  return s.trim().replaceAll(RegExp(r'\s+'), ' ');
+}
+
 List<(String, String)> _fields(QrPayload p) => switch (p) {
   UrlPayload(:final uri) => [('Адрес', uri.toString())],
+  final AppLinkPayload link => [('Адрес', link.readable)],
   WifiPayload(:final ssid, :final password, :final security, :final hidden) => [
     ('Сеть', ssid),
     (
@@ -318,6 +410,8 @@ String _formatDate(DateTime d, bool allDay) {
   final date = '${two(l.day)}.${two(l.month)}.${l.year}';
   return allDay ? date : '$date ${two(l.hour)}:${two(l.minute)}';
 }
+
+enum _Fallback { web, install }
 
 class _Action {
   const _Action(this.icon, this.label, this.onTap);

@@ -8,6 +8,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:qr/qr.dart' as qr;
 import 'package:qr_mobile/main.dart';
 import 'package:qr_mobile/src/gallery/gallery_screen.dart';
+import 'package:qr_mobile/src/history/history_screen.dart';
+import 'package:qr_mobile/src/history/history_store.dart';
+import 'package:qr_mobile/src/payload/qr_payload.dart';
+import 'package:qr_mobile/src/result/qr_actions.dart';
+import 'package:qr_mobile/src/result/result_sheet.dart';
 import 'package:qr_mobile/src/scan/code_detector.dart';
 import 'package:qr_mobile/src/scan/frame_painter.dart';
 
@@ -106,8 +111,11 @@ void main() {
 
   Future<void> screenshot(WidgetTester tester, String name) async {
     if (Platform.isAndroid && !surfaceConverted) {
+      // Привязка возвращает поверхность обратно в конце каждого теста,
+      // поэтому флаг живёт только до конца текущего теста.
       await binding.convertFlutterSurfaceToImage();
       surfaceConverted = true;
+      addTearDown(() => surfaceConverted = false);
     }
     await tester.pumpAndSettle();
     await binding.takeScreenshot(name);
@@ -177,10 +185,55 @@ void main() {
     await screenshot(tester, '02_wifi_result');
   });
 
-  testWidgets('приложение запускается, есть кнопка галереи', (tester) async {
+  testWidgets('ссылка tg:// без Telegram: настоящий запуск и диалог', (
+    tester,
+  ) async {
+    // На эмуляторе и симуляторе Telegram не установлен: системный запуск
+    // должен вернуть «не открылось», а форма — предложить замену.
+    await tester.pumpWidget(
+      QrApp(
+        home: Scaffold(
+          body: ResultSheet(
+            payload: QrPayload.parse('tg://resolve?domain=telegram'),
+            actions: const QrActions(),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Открыть в Telegram'));
+    await pumpUntil(tester, find.text('Приложение Telegram не установлено.'));
+    expect(find.text('Открыть в браузере'), findsOneWidget);
+    expect(find.text('Установить'), findsOneWidget);
+    await screenshot(tester, '04_app_link_not_installed');
+  });
+
+  testWidgets('экран истории', (tester) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/it_history.json');
+    if (file.existsSync()) file.deleteSync();
+    final store = HistoryStore(file: () async => file);
+    final now = DateTime.now();
+    await store.add('Просто текст', now: now.subtract(const Duration(days: 3)));
+    await store.add(
+      'WIFI:T:WPA;S:Дом;P:пароль123;;',
+      now: now.subtract(const Duration(days: 1)),
+    );
+    await store.add('tg://resolve?domain=telegram', now: now);
+    await store.add('https://example.com/first', now: now);
+    await tester.pumpWidget(QrApp(home: HistoryScreen(store: store)));
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.com/first'), findsOneWidget);
+    expect(find.text('Дом'), findsOneWidget);
+    await screenshot(tester, '05_history');
+  });
+
+  testWidgets('приложение запускается, есть кнопки галереи и истории', (
+    tester,
+  ) async {
     await tester.pumpWidget(const QrApp());
     await tester.pump(const Duration(seconds: 2));
     expect(find.byKey(const Key('gallery-button')), findsOneWidget);
+    expect(find.byKey(const Key('history-button')), findsOneWidget);
     await screenshot(tester, '03_scanner_start');
   });
 }

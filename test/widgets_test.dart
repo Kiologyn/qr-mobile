@@ -19,10 +19,33 @@ class FakeDetector implements CodeDetector {
 }
 
 class FakeActions extends QrActions {
+  FakeActions({this.installed = true, this.storeAvailable = true});
+
+  /// Установлено ли приложение, которому адресована ссылка.
+  final bool installed;
+  final bool storeAvailable;
+
   final copied = <String>[];
+  final opened = <Uri>[];
+  final stores = <AppLinkPayload>[];
 
   @override
   Future<void> copy(String text) async => copied.add(text);
+
+  @override
+  Future<bool> openUrl(Uri uri) async {
+    opened.add(uri);
+    return uri.scheme == 'https' || installed;
+  }
+
+  @override
+  bool canInstall(AppLinkPayload link) => storeAvailable;
+
+  @override
+  Future<bool> openStore(AppLinkPayload link) async {
+    stores.add(link);
+    return true;
+  }
 }
 
 /// Картинка 400x800, в тестах она занимает весь экран 400x800 без полей.
@@ -100,6 +123,82 @@ void main() {
     });
   });
 
+  group('Ссылка на приложение', () {
+    const tg = 'tg://resolve?domain=durov';
+
+    testWidgets('Telegram: заголовок, адрес, кнопка', (tester) async {
+      await pumpResult(tester, tg);
+      expect(find.text('Telegram'), findsOneWidget);
+      expect(find.text(tg), findsOneWidget);
+      expect(find.text('Открыть в Telegram'), findsOneWidget);
+      expect(find.text('Исходный текст'), findsNothing);
+    });
+
+    testWidgets('приложение установлено — открывается без диалога', (
+      tester,
+    ) async {
+      final actions = FakeActions();
+      await pumpResult(tester, tg, actions: actions);
+      await tester.tap(find.text('Открыть в Telegram'));
+      await tester.pumpAndSettle();
+      expect(actions.opened, [Uri.parse(tg)]);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('не установлено — диалог: в браузере', (tester) async {
+      final actions = FakeActions(installed: false);
+      await pumpResult(tester, tg, actions: actions);
+      await tester.tap(find.text('Открыть в Telegram'));
+      await tester.pumpAndSettle();
+      expect(find.text('Приложение Telegram не установлено.'), findsOneWidget);
+      expect(find.text('Установить'), findsOneWidget);
+      await tester.tap(find.text('Открыть в браузере'));
+      await tester.pumpAndSettle();
+      expect(actions.opened.last, Uri.parse('https://t.me/durov'));
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('не установлено — диалог: установить', (tester) async {
+      final actions = FakeActions(installed: false);
+      await pumpResult(tester, 'viber://chat?number=123', actions: actions);
+      await tester.tap(find.text('Открыть в Viber'));
+      await tester.pumpAndSettle();
+      // У Viber нет веб-версии.
+      expect(find.text('Открыть в браузере'), findsNothing);
+      await tester.tap(find.text('Установить'));
+      await tester.pumpAndSettle();
+      expect(actions.stores.single.androidPackage, 'com.viber.voip');
+    });
+
+    testWidgets('незнакомая схема без магазина — только «Закрыть»', (
+      tester,
+    ) async {
+      final actions = FakeActions(installed: false, storeAvailable: false);
+      await pumpResult(tester, 'myapp://item/5', actions: actions);
+      expect(find.text('Ссылка на приложение'), findsOneWidget);
+      await tester.tap(find.text('Открыть в приложении'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Не найдено приложение, которое открывает такие ссылки.'),
+        findsOneWidget,
+      );
+      expect(find.text('Установить'), findsNothing);
+      expect(find.text('Открыть в браузере'), findsNothing);
+      await tester.tap(find.text('Закрыть'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('intent:// показывает исходный текст', (tester) async {
+      await pumpResult(
+        tester,
+        'intent://resolve?domain=durov#Intent;scheme=tg;end',
+      );
+      expect(find.text(tg), findsOneWidget);
+      expect(find.text('Исходный текст'), findsOneWidget);
+    });
+  });
+
   group('Экран фото', () {
     late ui.Image image;
 
@@ -113,8 +212,9 @@ void main() {
 
     Future<void> pumpGallery(
       WidgetTester tester,
-      List<DetectedCode> codes,
-    ) async {
+      List<DetectedCode> codes, {
+      void Function(String)? onResult,
+    }) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -124,6 +224,7 @@ void main() {
             imagePath: 'x.jpg',
             detector: FakeDetector(codes),
             loader: fakeLoader(image),
+            onResult: onResult,
           ),
         ),
       );
@@ -136,8 +237,12 @@ void main() {
     });
 
     testWidgets('один код — форма открывается сразу', (tester) async {
-      await pumpGallery(tester, [code('https://one.example', 150, 350)]);
+      final results = <String>[];
+      await pumpGallery(tester, [
+        code('https://one.example', 150, 350),
+      ], onResult: results.add);
       expect(find.text('https://one.example'), findsOneWidget);
+      expect(results, ['https://one.example'], reason: 'попадает в историю');
       expect(find.text('Открыть'), findsOneWidget);
     });
 
