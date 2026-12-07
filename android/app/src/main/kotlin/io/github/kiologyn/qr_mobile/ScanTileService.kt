@@ -9,8 +9,16 @@ import android.service.quicksettings.TileService
 
 /**
  * Плитка «Сканер QR» в шторке быстрых настроек: открывает приложение сразу
- * на экране камеры. На заблокированном телефоне сначала просит разблокировку:
- * код может открыть ссылку или добавить сеть.
+ * на экране камеры. На заблокированном телефоне система сама просит
+ * разблокировку и после неё открывает приложение (startActivityAndCollapse
+ * запускает активность через SystemUI с подъёмом блокировки).
+ *
+ * Не unlockAndRun: его колбэк срабатывает уже после закрытия шторки, когда
+ * запуск активности из сервиса считается запуском из фона, и на Android 14+
+ * (и HyperOS) приложение после разблокировки не открывалось.
+ *
+ * Долгое нажатие на плитку открывает MainActivity по
+ * ACTION_QS_TILE_PREFERENCES (фильтр в манифесте) вместо «О приложении».
  */
 class ScanTileService : TileService() {
     override fun onStartListening() {
@@ -24,7 +32,7 @@ class ScanTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (isLocked) unlockAndRun(::openScanner) else openScanner()
+        openScanner()
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")

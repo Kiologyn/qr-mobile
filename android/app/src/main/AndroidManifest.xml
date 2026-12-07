@@ -26,6 +26,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Долгое нажатие на плитку в шторке: открыть сканер, а не «О приложении». -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/>
+            </intent-filter>
         </activity>
         <!-- Плитка «Сканер QR» в шторке быстрых настроек (Android 7+). -->
         <service

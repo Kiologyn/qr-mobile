@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -26,7 +27,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_OPEN_SCANNER, false)) {
+        if (intent.getBooleanExtra(EXTRA_OPEN_SCANNER, false) ||
+            intent.action == TileService.ACTION_QS_TILE_PREFERENCES
+        ) {
             // Закрыть форму, фото или историю и вернуться к камере.
             channel?.invokeMethod("openScanner", null)
         }
