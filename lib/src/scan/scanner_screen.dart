@@ -43,7 +43,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   bool _busy = false;
 
   /// Сигналы от Android: плитка в шторке нажата при уже открытом приложении.
-  static const _platform = MethodChannel('qr_mobile/intents');
+  static const _platform = MethodChannel('qr_scanner/intents');
 
   @override
   void initState() {

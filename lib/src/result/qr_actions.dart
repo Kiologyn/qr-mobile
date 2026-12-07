@@ -12,7 +12,7 @@ import '../payload/qr_payload.dart';
 class QrActions {
   const QrActions();
 
-  static const _intents = MethodChannel('qr_mobile/intents');
+  static const _intents = MethodChannel('qr_scanner/intents');
 
   bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
 

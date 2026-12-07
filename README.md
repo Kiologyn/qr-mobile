@@ -15,7 +15,7 @@ No ads and no account. Codes are read on the phone itself, and the history stays
 
 ## Download
 
-Get `qr-scanner-<version>.apk` from the [latest release](https://github.com/Kiologyn/qr-mobile/releases/latest)
+Get `qr-scanner-<version>.apk` from the [latest release](https://github.com/Kiologyn/qr-scanner/releases/latest)
 and open it on the phone. Android will ask to allow installing apps from your browser or file manager the
 first time. Newer releases install over the old one and keep the history.
 

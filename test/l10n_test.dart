@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_mobile/l10n/l10n.dart';
-import 'package:qr_mobile/src/payload/qr_payload.dart';
-import 'package:qr_mobile/src/result/qr_actions.dart';
-import 'package:qr_mobile/src/result/result_sheet.dart';
+import 'package:qr_scanner/l10n/l10n.dart';
+import 'package:qr_scanner/src/payload/qr_payload.dart';
+import 'package:qr_scanner/src/result/qr_actions.dart';
+import 'package:qr_scanner/src/result/result_sheet.dart';
 
 /// Во всех языках одинаковый набор строк и те же подстановки `{...}`,
 /// что и в английском (основном) файле.

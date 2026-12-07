@@ -1,4 +1,4 @@
-package io.github.kiologyn.qr_mobile
+package com.kiologyn.qr_scanner
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -37,7 +37,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qr_mobile/intents")
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "qr_scanner/intents")
         channel!!.setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qr_mobile/src/payload/qr_payload.dart';
+import 'package:qr_scanner/src/payload/qr_payload.dart';
 
 T parseAs<T extends QrPayload>(String raw) {
   final p = QrPayload.parse(raw);

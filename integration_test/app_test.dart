@@ -7,16 +7,16 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:qr/qr.dart' as qr;
-import 'package:qr_mobile/main.dart';
-import 'package:qr_mobile/src/gallery/gallery_screen.dart';
-import 'package:qr_mobile/src/gallery/normalized_image.dart';
-import 'package:qr_mobile/src/history/history_screen.dart';
-import 'package:qr_mobile/src/history/history_store.dart';
-import 'package:qr_mobile/src/payload/qr_payload.dart';
-import 'package:qr_mobile/src/result/qr_actions.dart';
-import 'package:qr_mobile/src/result/result_sheet.dart';
-import 'package:qr_mobile/src/scan/code_detector.dart';
-import 'package:qr_mobile/src/scan/frame_painter.dart';
+import 'package:qr_scanner/main.dart';
+import 'package:qr_scanner/src/gallery/gallery_screen.dart';
+import 'package:qr_scanner/src/gallery/normalized_image.dart';
+import 'package:qr_scanner/src/history/history_screen.dart';
+import 'package:qr_scanner/src/history/history_store.dart';
+import 'package:qr_scanner/src/payload/qr_payload.dart';
+import 'package:qr_scanner/src/result/qr_actions.dart';
+import 'package:qr_scanner/src/result/result_sheet.dart';
+import 'package:qr_scanner/src/scan/code_detector.dart';
+import 'package:qr_scanner/src/scan/frame_painter.dart';
 
 import 'table_photo.dart';
 
