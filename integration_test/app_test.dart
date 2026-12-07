@@ -243,7 +243,10 @@ void main() {
     if (file.existsSync()) file.deleteSync();
     final store = HistoryStore(file: () async => file);
     final now = DateTime.now();
-    await store.add('Just some text', now: now.subtract(const Duration(days: 3)));
+    await store.add(
+      'Just some text',
+      now: now.subtract(const Duration(days: 3)),
+    );
     await store.add(
       'WIFI:T:WPA;S:Home;P:password123;;',
       now: now.subtract(const Duration(days: 1)),

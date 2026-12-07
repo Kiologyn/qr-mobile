@@ -4,8 +4,7 @@ A simple QR code scanner for Android. Point the camera at a code and it locks on
 it shows what's inside and offers the right action: join the Wi-Fi network, open the link in its app,
 save the contact, add the event to the calendar. It also finds codes on photos and screenshots.
 
-No ads, no account, no tracking. The app has no internet access of its own: codes are read on the phone,
-and the history stays on it.
+No ads and no account. Codes are read on the phone itself, and the history stays on it.
 
 <p>
   <img src="docs/gallery.png" alt="A photo with three QR codes, each one framed" width="200">
@@ -20,7 +19,7 @@ Get `qr-scanner-<version>.apk` from the [latest release](https://github.com/Kiol
 and open it on the phone. Android will ask to allow installing apps from your browser or file manager the
 first time. Newer releases install over the old one and keep the history.
 
-Android 6.0 or newer. There is no iPhone download yet.
+Android 7.0 or newer. There is no iPhone download yet.
 
 ## What it does
 
