@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,8 @@ import 'package:qr_mobile/src/result/qr_actions.dart';
 import 'package:qr_mobile/src/result/result_sheet.dart';
 import 'package:qr_mobile/src/scan/code_detector.dart';
 import 'package:qr_mobile/src/scan/frame_painter.dart';
+
+import 'table_photo.dart';
 
 /// Код на тестовой картинке: содержимое и ожидаемый прямоугольник в пикселях.
 class PlacedCode {
@@ -49,18 +52,47 @@ img.Image renderQr(String data) {
   return out;
 }
 
-/// Фото 1200x1800 с тремя QR-кодами в разных местах.
+/// Фото 1200x1800: деревянный стол и три QR-кода на белых карточках.
 Future<(String, List<PlacedCode>)> makeTestImage() async {
-  final canvas = img.Image(width: 1200, height: 1800);
-  img.fill(canvas, color: img.ColorRgb8(235, 235, 230));
+  final canvas = img.copyResize(
+    img.decodeJpg(base64Decode(tablePhotoJpegBase64))!,
+    width: 1200,
+    height: 1800,
+    interpolation: img.Interpolation.cubic,
+  );
   final contents = [
-    (const Offset(80, 120), 'https://example.com/first'),
-    (const Offset(640, 760), 'WIFI:T:WPA;S:Home;P:password123;;'),
-    (const Offset(120, 1300), 'Just some text'),
+    (const Offset(120, 150), 'https://example.com/first'),
+    (const Offset(620, 720), 'WIFI:T:WPA;S:Home;P:password123;;'),
+    (const Offset(160, 1300), 'Just some text'),
   ];
   final placed = <PlacedCode>[];
   for (final (pos, value) in contents) {
     final code = renderQr(value);
+    // Карточка с белым полем в 3 модуля и мягкой тенью.
+    const margin = 3 * _module;
+    final x1 = pos.dx.toInt() - margin, y1 = pos.dy.toInt() - margin;
+    final x2 = pos.dx.toInt() + code.width + margin;
+    final y2 = pos.dy.toInt() + code.height + margin;
+    for (var i = 1; i <= 12; i++) {
+      img.fillRect(
+        canvas,
+        x1: x1 + 6 + i,
+        y1: y1 + 10 + i,
+        x2: x2 + 6 + i,
+        y2: y2 + 10 + i,
+        radius: 18,
+        color: img.ColorRgba8(0, 0, 0, 10),
+      );
+    }
+    img.fillRect(
+      canvas,
+      x1: x1,
+      y1: y1,
+      x2: x2,
+      y2: y2,
+      radius: 18,
+      color: img.ColorRgb8(250, 250, 248),
+    );
     img.compositeImage(
       canvas,
       code,
