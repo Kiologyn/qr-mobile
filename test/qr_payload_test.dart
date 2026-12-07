@@ -28,6 +28,154 @@ void main() {
     });
   });
 
+  group('Ссылки на приложения', () {
+    test('Telegram: имя, пакет, App Store и веб-версия', () {
+      final p = parseAs<AppLinkPayload>('tg://resolve?domain=durov');
+      expect(p.app?.title, 'Telegram');
+      expect(p.androidPackage, 'org.telegram.messenger');
+      expect(p.iosAppId, '686449807');
+      expect(p.webFallback.toString(), 'https://t.me/durov');
+    });
+    test('Telegram: пост, start-параметр и приглашение', () {
+      expect(
+        parseAs<AppLinkPayload>('tg://resolve?domain=chan&post=42').webFallback
+            .toString(),
+        'https://t.me/chan/42',
+      );
+      expect(
+        parseAs<AppLinkPayload>('tg://resolve?domain=bot&start=abc').webFallback
+            .toString(),
+        'https://t.me/bot?start=abc',
+      );
+      expect(
+        parseAs<AppLinkPayload>('tg://join?invite=AbC').webFallback.toString(),
+        'https://t.me/+AbC',
+      );
+    });
+    test('Viber: без веб-версии, кириллица читается', () {
+      final p = parseAs<AppLinkPayload>('viber://pa?chatURI=магазин');
+      expect(p.app?.title, 'Viber');
+      expect(p.webFallback, isNull);
+      expect(p.readable, 'viber://pa?chatURI=магазин');
+    });
+    test('схема в верхнем регистре', () {
+      expect(
+        parseAs<AppLinkPayload>('TG://resolve?domain=x').app?.title,
+        'Telegram',
+      );
+    });
+    test('WhatsApp → wa.me', () {
+      final p = parseAs<AppLinkPayload>(
+        'whatsapp://send?phone=%2B79991234567&text=Hi',
+      );
+      expect(p.webFallback.toString(), 'https://wa.me/79991234567?text=Hi');
+    });
+    test('известные схемы без //', () {
+      final spotify = parseAs<AppLinkPayload>('spotify:track:4uLU6hMCjMI75M1A');
+      expect(
+        spotify.webFallback.toString(),
+        'https://open.spotify.com/track/4uLU6hMCjMI75M1A',
+      );
+      final btc = parseAs<AppLinkPayload>('bitcoin:1A1zP1eP?amount=0.1');
+      expect(btc.app?.isBrand, isFalse);
+      expect(btc.androidPackage, isNull);
+      parseAs<AppLinkPayload>('magnet:?xt=urn:btih:abc&dn=file');
+      expect(
+        parseAs<AppLinkPayload>('vnd.youtube:dQw4w9WgXcQ').webFallback
+            .toString(),
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+    });
+    test('Zoom и Google Play → веб-страницы', () {
+      expect(
+        parseAs<AppLinkPayload>(
+          'zoommtg://us02web.zoom.us/join?confno=123456&pwd=x',
+        ).webFallback.toString(),
+        'https://us02web.zoom.us/j/123456?pwd=x',
+      );
+      expect(
+        parseAs<AppLinkPayload>('market://details?id=com.example.app')
+            .webFallback
+            .toString(),
+        'https://play.google.com/store/apps/details?id=com.example.app',
+      );
+    });
+    test('незнакомая схема с // — ссылка на приложение', () {
+      final p = parseAs<AppLinkPayload>('myapp://open/item/5');
+      expect(p.app, isNull);
+      expect(p.scheme, 'myapp');
+      expect(p.androidPackage, isNull);
+      expect(p.webFallback, isNull);
+    });
+    test('похожий на ссылку текст остаётся текстом', () {
+      parseAs<TextPayload>('Время:12');
+      parseAs<TextPayload>('Note:hello');
+      parseAs<TextPayload>('Заказ:123');
+      parseAs<TextPayload>('tg://resolve?domain=a b');
+      parseAs<TextPayload>('myapp:');
+    });
+    test('опасные схемы не открываются', () {
+      parseAs<TextPayload>('javascript://alert(1)');
+      parseAs<TextPayload>('file:///etc/passwd');
+      parseAs<TextPayload>('content://com.android.contacts/data');
+      parseAs<TextPayload>('data://text/html,<b>x</b>');
+    });
+  });
+
+  group('intent://', () {
+    test('схема и пакет превращаются в обычную ссылку', () {
+      final p = parseAs<AppLinkPayload>(
+        'intent://resolve?domain=durov#Intent;scheme=tg;'
+        'package=org.telegram.messenger;end',
+      );
+      expect(p.uri.toString(), 'tg://resolve?domain=durov');
+      expect(p.app?.title, 'Telegram');
+      expect(p.androidPackage, 'org.telegram.messenger');
+      expect(p.webFallback.toString(), 'https://t.me/durov');
+    });
+    test('незнакомое приложение: пакет и веб-адрес из intent', () {
+      final p = parseAs<AppLinkPayload>(
+        'intent://item/5#Intent;scheme=shop;package=com.example.shop;'
+        'S.browser_fallback_url=https%3A%2F%2Fshop.example.com%2Fitem%2F5;end',
+      );
+      expect(p.uri.toString(), 'shop://item/5');
+      expect(p.app, isNull);
+      expect(p.androidPackage, 'com.example.shop');
+      expect(p.webFallback.toString(), 'https://shop.example.com/item/5');
+    });
+    test('scheme=https — обычная веб-ссылка', () {
+      final p = parseAs<UrlPayload>(
+        'intent://example.com/page#Intent;scheme=https;'
+        'package=com.android.chrome;end',
+      );
+      expect(p.uri.toString(), 'https://example.com/page');
+    });
+    test('без схемы — только веб-адрес, если он есть', () {
+      final p = parseAs<UrlPayload>(
+        'intent:#Intent;action=android.intent.action.VIEW;'
+        'S.browser_fallback_url=https%3A%2F%2Fexample.com;end',
+      );
+      expect(p.uri.toString(), 'https://example.com');
+      parseAs<TextPayload>(
+        'intent:#Intent;component=com.android.settings/.Settings;end',
+      );
+    });
+    test('опасные схемы и пакеты отбрасываются', () {
+      parseAs<TextPayload>('intent://x#Intent;scheme=file;end');
+      parseAs<TextPayload>('intent://x#Intent;scheme=javascript;end');
+      parseAs<TextPayload>('intent://x#Intent;scheme=intent;end');
+      final p = parseAs<AppLinkPayload>(
+        'intent://x#Intent;scheme=shop;package=../../evil;end',
+      );
+      expect(p.androidPackage, isNull);
+    });
+    test('fallback не http(s) игнорируется', () {
+      parseAs<TextPayload>(
+        'intent:#Intent;S.browser_fallback_url=javascript%3Aalert(1);end',
+      );
+    });
+  });
+
   group('Wi-Fi', () {
     test('WPA с паролем', () {
       final p = parseAs<WifiPayload>('WIFI:T:WPA;S:Home Net;P:secret123;;');

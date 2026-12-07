@@ -43,6 +43,39 @@ class QrActions {
   Future<bool> openUrl(Uri uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
 
+  /// Можно ли предложить установить приложение для ссылки на этой платформе.
+  bool canInstall(AppLinkPayload link) =>
+      _isAndroid ? link.androidPackage != null : link.iosAppId != null;
+
+  /// Страница приложения в Google Play (на Android) или App Store (на iOS).
+  Future<bool> openStore(AppLinkPayload link) async {
+    if (_isAndroid) {
+      final id = link.androidPackage!;
+      final market = Uri(
+        scheme: 'market',
+        host: 'details',
+        queryParameters: {'id': id},
+      );
+      // Без Google Play (например, на Huawei) открываем страницу в браузере.
+      if (await _tryLaunch(market)) return true;
+      return openUrl(
+        Uri.https('play.google.com', '/store/apps/details', {'id': id}),
+      );
+    }
+    return openUrl(Uri.https('apps.apple.com', '/app/id${link.iosAppId}'));
+  }
+
+  /// Как [openUrl], но ошибка платформы означает «не открылось».
+  Future<bool> openAppLink(Uri uri) => _tryLaunch(uri);
+
+  Future<bool> _tryLaunch(Uri uri) async {
+    try {
+      return await openUrl(uri);
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<bool> call(String number) =>
       launchUrl(Uri.parse('tel:${_cleanPhone(number)}'));
 

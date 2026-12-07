@@ -1,5 +1,5 @@
 name: qr_mobile
-description: "A new Flutter project."
+description: "QR code scanner for Android and iOS."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,7 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   image_picker: ^1.2.4
+  intl: any
   material_ui: ^1.1.0
   mobile_scanner: ^7.5.0
   path_provider: ^2.1.6
@@ -29,3 +32,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true

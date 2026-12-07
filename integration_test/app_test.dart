@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,8 +9,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:qr/qr.dart' as qr;
 import 'package:qr_mobile/main.dart';
 import 'package:qr_mobile/src/gallery/gallery_screen.dart';
+import 'package:qr_mobile/src/gallery/normalized_image.dart';
+import 'package:qr_mobile/src/history/history_screen.dart';
+import 'package:qr_mobile/src/history/history_store.dart';
+import 'package:qr_mobile/src/payload/qr_payload.dart';
+import 'package:qr_mobile/src/result/qr_actions.dart';
+import 'package:qr_mobile/src/result/result_sheet.dart';
 import 'package:qr_mobile/src/scan/code_detector.dart';
 import 'package:qr_mobile/src/scan/frame_painter.dart';
+
+import 'table_photo.dart';
 
 /// Код на тестовой картинке: содержимое и ожидаемый прямоугольник в пикселях.
 class PlacedCode {
@@ -43,18 +52,47 @@ img.Image renderQr(String data) {
   return out;
 }
 
-/// Фото 1200x1800 с тремя QR-кодами в разных местах.
+/// Фото 1200x1800: деревянный стол и три QR-кода на белых карточках.
 Future<(String, List<PlacedCode>)> makeTestImage() async {
-  final canvas = img.Image(width: 1200, height: 1800);
-  img.fill(canvas, color: img.ColorRgb8(235, 235, 230));
+  final canvas = img.copyResize(
+    img.decodeJpg(base64Decode(tablePhotoJpegBase64))!,
+    width: 1200,
+    height: 1800,
+    interpolation: img.Interpolation.cubic,
+  );
   final contents = [
-    (const Offset(80, 120), 'https://example.com/first'),
-    (const Offset(640, 760), 'WIFI:T:WPA;S:Дом;P:пароль123;;'),
-    (const Offset(120, 1300), 'Просто текст'),
+    (const Offset(120, 150), 'https://example.com/first'),
+    (const Offset(620, 720), 'WIFI:T:WPA;S:Home;P:password123;;'),
+    (const Offset(160, 1300), 'Just some text'),
   ];
   final placed = <PlacedCode>[];
   for (final (pos, value) in contents) {
     final code = renderQr(value);
+    // Карточка с белым полем в 3 модуля и мягкой тенью.
+    const margin = 3 * _module;
+    final x1 = pos.dx.toInt() - margin, y1 = pos.dy.toInt() - margin;
+    final x2 = pos.dx.toInt() + code.width + margin;
+    final y2 = pos.dy.toInt() + code.height + margin;
+    for (var i = 1; i <= 12; i++) {
+      img.fillRect(
+        canvas,
+        x1: x1 + 6 + i,
+        y1: y1 + 10 + i,
+        x2: x2 + 6 + i,
+        y2: y2 + 10 + i,
+        radius: 18,
+        color: img.ColorRgba8(0, 0, 0, 10),
+      );
+    }
+    img.fillRect(
+      canvas,
+      x1: x1,
+      y1: y1,
+      x2: x2,
+      y2: y2,
+      radius: 18,
+      color: img.ColorRgb8(250, 250, 248),
+    );
     img.compositeImage(
       canvas,
       code,
@@ -106,8 +144,11 @@ void main() {
 
   Future<void> screenshot(WidgetTester tester, String name) async {
     if (Platform.isAndroid && !surfaceConverted) {
+      // Привязка возвращает поверхность обратно в конце каждого теста,
+      // поэтому флаг живёт только до конца текущего теста.
       await binding.convertFlutterSurfaceToImage();
       surfaceConverted = true;
+      addTearDown(() => surfaceConverted = false);
     }
     await tester.pumpAndSettle();
     await binding.takeScreenshot(name);
@@ -145,17 +186,45 @@ void main() {
     skip: !_realRecognition,
   );
 
+  testWidgets('код на прозрачном фоне распознаётся после нормализации', (
+    tester,
+  ) async {
+    // Чёрные модули на прозрачном фоне, как в PNG многих генераторов.
+    const value = 'https://example.com/transparent';
+    final code = renderQr(value);
+    final src = img.Image(
+      width: code.width + 240,
+      height: code.height + 240,
+      numChannels: 4,
+    );
+    img.fill(src, color: img.ColorRgba8(0, 0, 0, 0));
+    for (final p in code) {
+      if (p.r < 128) {
+        src.setPixelRgba(p.x + 120, p.y + 120, 0, 0, 0, 255);
+      }
+    }
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/transparent_qr.png')
+      ..writeAsBytesSync(img.encodePng(src));
+
+    final normalized = await NormalizedImage.fromFile(file.path);
+    addTearDown(normalized.dispose);
+    final found = await MobileScannerDetector().detect(normalized.path);
+    expect(found.map((c) => c.value), [value]);
+  }, skip: !_realRecognition);
+
   testWidgets('экран фото: три рамки, выбор кода нажатием', (tester) async {
     final (path, placed) = await makeTestImage();
     await tester.pumpWidget(
       QrApp(
+        locale: const Locale('en'),
         home: GalleryScreen(
           imagePath: path,
           detector: _realRecognition ? null : KnownCodesDetector(placed),
         ),
       ),
     );
-    await pumpUntil(tester, find.text('Найдено кодов: 3. Нажмите на нужный'));
+    await pumpUntil(tester, find.text('Codes found: 3. Tap the one you need'));
     final painter = tester.widget<CustomPaint>(
       find.byKey(const Key('code-frames')),
     );
@@ -171,16 +240,70 @@ void main() {
     await tester.tapAt(Offset(center.dx * scale + dx, center.dy * scale + dy));
     await tester.pumpAndSettle();
 
-    expect(find.text('Сеть Wi-Fi'), findsOneWidget);
-    expect(find.text('Дом'), findsOneWidget);
-    expect(find.text('пароль123'), findsOneWidget);
+    expect(find.text('Wi-Fi network'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('password123'), findsOneWidget);
     await screenshot(tester, '02_wifi_result');
   });
 
-  testWidgets('приложение запускается, есть кнопка галереи', (tester) async {
-    await tester.pumpWidget(const QrApp());
+  testWidgets('ссылка tg:// без Telegram: настоящий запуск и диалог', (
+    tester,
+  ) async {
+    // На эмуляторе и симуляторе Telegram не установлен: системный запуск
+    // должен вернуть «не открылось», а форма — предложить замену.
+    await tester.pumpWidget(
+      QrApp(
+        locale: const Locale('en'),
+        home: Scaffold(
+          body: ResultSheet(
+            payload: QrPayload.parse('tg://resolve?domain=telegram'),
+            actions: const QrActions(),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open in Telegram'));
+    await pumpUntil(tester, find.text('Telegram is not installed.'));
+    expect(find.text('Open in browser'), findsOneWidget);
+    expect(find.text('Install'), findsOneWidget);
+    await screenshot(tester, '04_app_link_not_installed');
+  });
+
+  testWidgets('экран истории', (tester) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/it_history.json');
+    if (file.existsSync()) file.deleteSync();
+    final store = HistoryStore(file: () async => file);
+    final now = DateTime.now();
+    await store.add(
+      'Just some text',
+      now: now.subtract(const Duration(days: 3)),
+    );
+    await store.add(
+      'WIFI:T:WPA;S:Home;P:password123;;',
+      now: now.subtract(const Duration(days: 1)),
+    );
+    await store.add('tg://resolve?domain=telegram', now: now);
+    await store.add('https://example.com/first', now: now);
+    await tester.pumpWidget(
+      QrApp(
+        locale: const Locale('en'),
+        home: HistoryScreen(store: store),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.com/first'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    await screenshot(tester, '05_history');
+  });
+
+  testWidgets('приложение запускается, есть кнопки галереи и истории', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const QrApp(locale: Locale('en')));
     await tester.pump(const Duration(seconds: 2));
     expect(find.byKey(const Key('gallery-button')), findsOneWidget);
+    expect(find.byKey(const Key('history-button')), findsOneWidget);
     await screenshot(tester, '03_scanner_start');
   });
 }

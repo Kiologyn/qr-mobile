@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "二维码扫描器";
+"NSCameraUsageDescription" = "需要使用相机来扫描二维码。";
+"NSPhotoLibraryUsageDescription" = "需要访问照片，以便在所选图片中查找二维码。";

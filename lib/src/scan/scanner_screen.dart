@@ -5,7 +5,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../l10n/l10n.dart';
 import '../gallery/gallery_screen.dart';
+import '../history/history_screen.dart';
+import '../history/history_store.dart';
 import '../payload/qr_payload.dart';
 import '../result/result_sheet.dart';
 import 'frame_painter.dart';
@@ -13,7 +16,10 @@ import 'geometry.dart';
 import 'lock_on.dart';
 
 class ScannerScreen extends StatefulWidget {
-  const ScannerScreen({super.key});
+  const ScannerScreen({super.key, this.history});
+
+  /// История; если не передана, экран создаёт свою с файлом по умолчанию.
+  final HistoryStore? history;
 
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
@@ -26,6 +32,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     detectionTimeoutMs: 100,
   );
   final _tracker = LockOnTracker();
+  late final HistoryStore _history = widget.history ?? HistoryStore();
   Timer? _lostTimer;
 
   Size _viewSize = Size.zero;
@@ -35,10 +42,19 @@ class _ScannerScreenState extends State<ScannerScreen>
   /// Камера нужна, только когда сверху нет формы и экрана с фото.
   bool _busy = false;
 
+  /// Сигналы от Android: плитка в шторке нажата при уже открытом приложении.
+  static const _platform = MethodChannel('qr_mobile/intents');
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _platform.setMethodCallHandler((call) async {
+      if (call.method == 'openScanner' && mounted) {
+        // Закрыть форму, фото или историю: камера включится сама.
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
     _lostTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!_busy && _tracker.checkLost(DateTime.now()) && mounted) {
         setState(() => _target = null);
@@ -49,8 +65,10 @@ class _ScannerScreenState extends State<ScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _platform.setMethodCallHandler(null);
     _lostTimer?.cancel();
     unawaited(_controller.dispose());
+    if (widget.history == null) _history.dispose();
     super.dispose();
   }
 
@@ -108,6 +126,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     // Пауза оставляет на экране последний кадр с захваченным кодом.
     await _controller.pause();
     if (!mounted) return;
+    unawaited(_history.add(value));
     await showResultSheet(context, QrPayload.parse(value));
     if (!mounted) return;
     _resume();
@@ -123,26 +142,39 @@ class _ScannerScreenState extends State<ScannerScreen>
     unawaited(_controller.start());
   }
 
-  Future<void> _pickImage() async {
+  /// Выключает камеру на время [action] (другой экран поверх сканера).
+  Future<void> _withCameraOff(Future<void> Function() action) async {
     if (_busy) return;
     _busy = true;
     await _controller.stop();
     try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        requestFullMetadata: false,
-      );
-      if (file != null && mounted) {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => GalleryScreen(imagePath: file.path),
-          ),
-        );
-      }
+      await action();
     } finally {
       if (mounted) _resume();
     }
   }
+
+  Future<void> _pickImage() => _withCameraOff(() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      requestFullMetadata: false,
+    );
+    if (file == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GalleryScreen(
+          imagePath: file.path,
+          onResult: (value) => unawaited(_history.add(value)),
+        ),
+      ),
+    );
+  });
+
+  Future<void> _openHistory() => _withCameraOff(
+    () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => HistoryScreen(store: _history)),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -173,13 +205,14 @@ class _ScannerScreenState extends State<ScannerScreen>
                 ),
                 SafeArea(
                   child: Align(
-                    alignment: Alignment.topCenter,
+                    alignment: Alignment.bottomLeft,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: AnimatedOpacity(
-                        opacity: _target == null ? 1 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: const _Hint('Наведите камеру на QR-код'),
+                      padding: const EdgeInsets.all(24),
+                      child: _RoundButton(
+                        key: const Key('history-button'),
+                        icon: Icons.history,
+                        tooltip: context.l10n.history,
+                        onPressed: _openHistory,
                       ),
                     ),
                   ),
@@ -192,7 +225,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                       child: _RoundButton(
                         key: const Key('gallery-button'),
                         icon: Icons.photo_library_outlined,
-                        tooltip: 'Открыть фото',
+                        tooltip: context.l10n.openPhoto,
                         onPressed: _pickImage,
                       ),
                     ),
@@ -202,26 +235,6 @@ class _ScannerScreenState extends State<ScannerScreen>
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Text(text, style: const TextStyle(color: Colors.white)),
       ),
     );
   }
@@ -284,9 +297,8 @@ class _CameraError extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 denied
-                    ? 'Нет доступа к камере.\nРазрешите его в настройках '
-                          'приложения или откройте фото из галереи.'
-                    : 'Камера недоступна.',
+                    ? context.l10n.cameraNoPermission
+                    : context.l10n.cameraUnavailable,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
@@ -294,7 +306,7 @@ class _CameraError extends StatelessWidget {
               OutlinedButton(
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                child: const Text('Повторить'),
+                child: Text(context.l10n.retry),
               ),
             ],
           ),

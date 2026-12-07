@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/l10n.dart';
 
 import '../payload/qr_payload.dart';
 import 'qr_actions.dart';
@@ -28,9 +31,15 @@ class ResultSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (icon, title) = _header(payload);
-    final fields = _fields(payload);
-    final structured = payload is! TextPayload && payload is! UrlPayload;
+    final l = context.l10n;
+    final (icon, title) = payloadHeader(l, payload);
+    final fields = _fields(l, payload);
+    final structured = switch (payload) {
+      TextPayload() || UrlPayload() => false,
+      // Для intent:// показываем, из чего собрана ссылка.
+      AppLinkPayload(:final raw, :final uri) => raw.trim() != uri.toString(),
+      _ => true,
+    };
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -60,10 +69,7 @@ class ResultSheet extends StatelessWidget {
                 data: theme.copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: Text(
-                    'Исходный текст',
-                    style: theme.textTheme.labelLarge,
-                  ),
+                  title: Text(l.sourceText, style: theme.textTheme.labelLarge),
                   children: [
                     Align(
                       alignment: Alignment.centerLeft,
@@ -88,7 +94,7 @@ class ResultSheet extends StatelessWidget {
   List<Widget> _buildActions(BuildContext context) {
     final primary = _primaryActions(context);
     final copyText = switch (payload) {
-      UrlPayload(:final uri) => uri.toString(),
+      UrlPayload(:final uri) || AppLinkPayload(:final uri) => uri.toString(),
       _ => payload.raw,
     };
     return [
@@ -111,7 +117,7 @@ class ResultSheet extends StatelessWidget {
         children: [
           Expanded(
             child: _CopyButton(
-              label: 'Копировать',
+              label: context.l10n.copy,
               onCopy: () => actions.copy(copyText),
             ),
           ),
@@ -122,7 +128,7 @@ class ResultSheet extends StatelessWidget {
                 onPressed: () =>
                     actions.share(copyText, origin: originOf(btnContext)),
                 icon: const Icon(Icons.share_outlined),
-                label: const Text('Поделиться'),
+                label: Text(context.l10n.share),
               ),
             ),
           ),
@@ -133,20 +139,36 @@ class ResultSheet extends StatelessWidget {
 
   List<_Action> _primaryActions(BuildContext context) {
     void run(Future<Object?> Function() f) => unawaited(_guard(context, f));
+    final l = context.l10n;
 
     return switch (payload) {
       UrlPayload(:final uri) => [
         _Action(
           Icons.open_in_browser,
-          'Открыть',
+          l.open,
           () => run(() => actions.openUrl(uri)),
+        ),
+      ],
+      final AppLinkPayload link => [
+        _Action(
+          Icons.open_in_new,
+          switch (link.app) {
+            final KnownApp app when app.isBrand => l.openIn(
+              knownAppTitle(l, app),
+            ),
+            _ => l.openInApp,
+          },
+          () => run(() async {
+            await _openAppLink(context, link);
+            return null;
+          }),
         ),
       ],
       final WifiPayload w => [
         if (actions.canConnectWifi)
           _Action(
             Icons.wifi,
-            'Подключиться',
+            l.connect,
             () => run(() async {
               // false: открыты настройки Wi-Fi, пароль кладём в буфер для вставки.
               final shown = await actions.connectWifi(w);
@@ -157,67 +179,110 @@ class ResultSheet extends StatelessWidget {
         if (w.password != null)
           _Action(
             Icons.key,
-            'Копировать пароль',
+            l.copyPassword,
             () => run(() => actions.copy(w.password!)),
           ),
       ],
       final ContactPayload c => [
         _Action(
           Icons.person_add_alt_1,
-          'Добавить в контакты',
+          l.addContact,
           () => run(() => actions.addContact(c, origin: originOf(context))),
         ),
         if (c.phones.isNotEmpty)
           _Action(
             Icons.call,
-            'Позвонить',
+            l.call,
             () => run(() => actions.call(c.phones.first)),
           ),
         if (c.emails.isNotEmpty)
           _Action(
             Icons.mail_outline,
-            'Написать письмо',
+            l.sendEmail,
             () => run(() => actions.email(c.emails.first)),
           ),
       ],
       PhonePayload(:final number) => [
-        _Action(Icons.call, 'Позвонить', () => run(() => actions.call(number))),
+        _Action(Icons.call, l.call, () => run(() => actions.call(number))),
         _Action(
           Icons.sms_outlined,
-          'Написать SMS',
+          l.writeSms,
           () => run(() => actions.sms(number)),
         ),
       ],
       SmsPayload(:final number, :final body) => [
         _Action(
           Icons.sms_outlined,
-          'Отправить SMS',
+          l.sendSms,
           () => run(() => actions.sms(number, body: body)),
         ),
       ],
       EmailPayload(:final to, :final subject, :final body) => [
         _Action(
           Icons.mail_outline,
-          'Написать письмо',
+          l.sendEmail,
           () => run(() => actions.email(to, subject: subject, body: body)),
         ),
       ],
       final GeoPayload g => [
         _Action(
           Icons.map_outlined,
-          'Открыть на карте',
+          l.openMap,
           () => run(() => actions.openMap(g)),
         ),
       ],
       final EventPayload e => [
         _Action(
           Icons.event,
-          'Добавить в календарь',
+          l.addToCalendar,
           () => run(() => actions.addEvent(e, origin: originOf(context))),
         ),
       ],
       TextPayload() => const [],
     };
+  }
+
+  /// Открывает ссылку в приложении, а если его нет — предлагает
+  /// установить его или открыть веб-версию.
+  Future<void> _openAppLink(BuildContext context, AppLinkPayload link) async {
+    if (await actions.openAppLink(link.uri) || !context.mounted) return;
+    final l = context.l10n;
+    final install = actions.canInstall(link);
+    final web = link.webFallback;
+    final choice = await showDialog<_Fallback>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l.openFailedTitle),
+        content: Text(switch (link.app) {
+          final KnownApp app when app.isBrand => l.appNotInstalled(
+            knownAppTitle(l, app),
+          ),
+          _ => l.noAppForLink,
+        }),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(l.close)),
+          if (web != null)
+            TextButton(
+              onPressed: () => Navigator.pop(c, _Fallback.web),
+              child: Text(l.openInBrowser),
+            ),
+          if (install)
+            FilledButton(
+              onPressed: () => Navigator.pop(c, _Fallback.install),
+              child: Text(l.install),
+            ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case _Fallback.web:
+        await _guard(context, () => actions.openUrl(web!));
+      case _Fallback.install:
+        await _guard(context, () => actions.openStore(link));
+      case null:
+        break;
+    }
   }
 
   static Future<void> _guard(
@@ -227,10 +292,10 @@ class ResultSheet extends StatelessWidget {
     try {
       final result = await f();
       if (result == false && context.mounted) {
-        _toast(context, 'Не найдено приложение для этого действия');
+        _toast(context, context.l10n.noAppForAction);
       }
     } on Exception {
-      if (context.mounted) _toast(context, 'Не удалось выполнить действие');
+      if (context.mounted) _toast(context, context.l10n.actionFailed);
     }
   }
 
@@ -242,7 +307,7 @@ class ResultSheet extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('OK'),
+            child: Text(MaterialLocalizations.of(c).okButtonLabel),
           ),
         ],
       ),
@@ -250,74 +315,118 @@ class ResultSheet extends StatelessWidget {
   }
 }
 
-(IconData, String) _header(QrPayload p) => switch (p) {
-  UrlPayload() => (Icons.link, 'Ссылка'),
-  WifiPayload() => (Icons.wifi, 'Сеть Wi-Fi'),
-  ContactPayload() => (Icons.contact_page_outlined, 'Контакт'),
-  PhonePayload() => (Icons.call, 'Телефон'),
-  SmsPayload() => (Icons.sms_outlined, 'SMS'),
-  EmailPayload() => (Icons.mail_outline, 'Электронная почта'),
-  GeoPayload() => (Icons.place_outlined, 'Местоположение'),
-  EventPayload() => (Icons.event, 'Событие'),
-  TextPayload() => (Icons.notes, 'Текст'),
+/// Название приложения на языке интерфейса.
+String knownAppTitle(AppLocalizations l, KnownApp app) => switch (app.id) {
+  'yandexmaps' => l.appYandexMaps,
+  'yandexnavi' => l.appYandexNavi,
+  'bitcoin' => l.appBitcoin,
+  'ethereum' => l.appEthereum,
+  'torrent' => l.appTorrent,
+  'otp' => l.appOtp,
+  'sip' => l.appSip,
+  _ => app.title,
 };
 
-List<(String, String)> _fields(QrPayload p) => switch (p) {
-  UrlPayload(:final uri) => [('Адрес', uri.toString())],
+/// Иконка и название типа содержимого.
+(IconData, String) payloadHeader(AppLocalizations l, QrPayload p) =>
+    switch (p) {
+      UrlPayload() => (Icons.link, l.typeUrl),
+      AppLinkPayload(:final app) => (
+        Icons.apps,
+        app == null ? l.typeAppLink : knownAppTitle(l, app),
+      ),
+      WifiPayload() => (Icons.wifi, l.typeWifi),
+      ContactPayload() => (Icons.contact_page_outlined, l.typeContact),
+      PhonePayload() => (Icons.call, l.typePhone),
+      SmsPayload() => (Icons.sms_outlined, l.typeSms),
+      EmailPayload() => (Icons.mail_outline, l.typeEmail),
+      GeoPayload() => (Icons.place_outlined, l.typeGeo),
+      EventPayload() => (Icons.event, l.typeEvent),
+      TextPayload() => (Icons.notes, l.typeText),
+    };
+
+/// Одна строка о содержимом: для списка истории.
+String payloadSummary(AppLocalizations l, QrPayload p) {
+  final s = switch (p) {
+    UrlPayload(:final uri) => uri.toString(),
+    final AppLinkPayload link => link.readable,
+    WifiPayload(:final ssid) => ssid,
+    ContactPayload(:final name, :final phones, :final emails) =>
+      name ?? phones.firstOrNull ?? emails.firstOrNull ?? '',
+    PhonePayload(:final number) => number,
+    SmsPayload(:final number, :final body) =>
+      body == null ? number : '$number: $body',
+    EmailPayload(:final to, :final subject) =>
+      subject == null ? to : '$to: $subject',
+    GeoPayload(:final latitude, :final longitude, :final query) =>
+      query ?? '$latitude, $longitude',
+    final EventPayload e => [
+      if (e.summary.isNotEmpty) e.summary,
+      if (e.start != null) _formatDate(l, e.start!, e.allDay),
+    ].join(', '),
+    TextPayload(:final raw) => raw,
+  };
+  return s.trim().replaceAll(RegExp(r'\s+'), ' ');
+}
+
+List<(String, String)> _fields(AppLocalizations l, QrPayload p) => switch (p) {
+  UrlPayload(:final uri) => [(l.fieldUrl, uri.toString())],
+  final AppLinkPayload link => [(l.fieldUrl, link.readable)],
   WifiPayload(:final ssid, :final password, :final security, :final hidden) => [
-    ('Сеть', ssid),
+    (l.fieldNetwork, ssid),
     (
-      'Защита',
+      l.fieldSecurity,
       switch (security) {
-        WifiSecurity.open => 'Без пароля',
+        WifiSecurity.open => l.securityOpen,
         WifiSecurity.wep => 'WEP',
         WifiSecurity.wpa => 'WPA/WPA2',
         WifiSecurity.wpa3 => 'WPA3',
       },
     ),
-    if (password != null) ('Пароль', password),
-    if (hidden) ('Скрытая сеть', 'Да'),
+    if (password != null) (l.fieldPassword, password),
+    if (hidden) (l.fieldHidden, l.yes),
   ],
   final ContactPayload c => [
-    if (c.name != null) ('Имя', c.name!),
-    if (c.organization != null) ('Организация', c.organization!),
-    if (c.title != null) ('Должность', c.title!),
-    for (final ph in c.phones) ('Телефон', ph),
-    for (final e in c.emails) ('Почта', e),
-    for (final u in c.urls) ('Сайт', u),
-    if (c.address != null) ('Адрес', c.address!),
-    if (c.note != null) ('Заметка', c.note!),
+    if (c.name != null) (l.fieldName, c.name!),
+    if (c.organization != null) (l.fieldOrganization, c.organization!),
+    if (c.title != null) (l.fieldJobTitle, c.title!),
+    for (final ph in c.phones) (l.fieldPhone, ph),
+    for (final e in c.emails) (l.fieldEmail, e),
+    for (final u in c.urls) (l.fieldWebsite, u),
+    if (c.address != null) (l.fieldAddress, c.address!),
+    if (c.note != null) (l.fieldNote, c.note!),
   ],
-  PhonePayload(:final number) => [('Номер', number)],
+  PhonePayload(:final number) => [(l.fieldNumber, number)],
   SmsPayload(:final number, :final body) => [
-    ('Номер', number),
-    if (body != null) ('Текст', body),
+    (l.fieldNumber, number),
+    if (body != null) (l.fieldMessage, body),
   ],
   EmailPayload(:final to, :final subject, :final body) => [
-    ('Кому', to),
-    if (subject != null) ('Тема', subject),
-    if (body != null) ('Текст', body),
+    (l.fieldTo, to),
+    if (subject != null) (l.fieldSubject, subject),
+    if (body != null) (l.fieldMessage, body),
   ],
   GeoPayload(:final latitude, :final longitude, :final query) => [
-    ('Координаты', '$latitude, $longitude'),
-    if (query != null) ('Место', query),
+    (l.fieldCoordinates, '$latitude, $longitude'),
+    if (query != null) (l.fieldPlace, query),
   ],
   final EventPayload e => [
-    if (e.summary.isNotEmpty) ('Название', e.summary),
-    if (e.start != null) ('Начало', _formatDate(e.start!, e.allDay)),
-    if (e.end != null) ('Конец', _formatDate(e.end!, e.allDay)),
-    if (e.location != null) ('Место', e.location!),
-    if (e.description != null) ('Описание', e.description!),
+    if (e.summary.isNotEmpty) (l.fieldTitle, e.summary),
+    if (e.start != null) (l.fieldStart, _formatDate(l, e.start!, e.allDay)),
+    if (e.end != null) (l.fieldEnd, _formatDate(l, e.end!, e.allDay)),
+    if (e.location != null) (l.fieldPlace, e.location!),
+    if (e.description != null) (l.fieldDescription, e.description!),
   ],
   TextPayload(:final raw) => [('', raw)],
 };
 
-String _formatDate(DateTime d, bool allDay) {
-  final l = d.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  final date = '${two(l.day)}.${two(l.month)}.${l.year}';
-  return allDay ? date : '$date ${two(l.hour)}:${two(l.minute)}';
+/// Дата (и время) в формате языка интерфейса.
+String _formatDate(AppLocalizations l, DateTime d, bool allDay) {
+  final format = DateFormat.yMd(l.localeName);
+  return (allDay ? format : format.add_Hm()).format(d.toLocal());
 }
+
+enum _Fallback { web, install }
 
 class _Action {
   const _Action(this.icon, this.label, this.onTap);
@@ -388,7 +497,7 @@ class _CopyButtonState extends State<_CopyButton> {
         });
       },
       icon: Icon(_copied ? Icons.check : Icons.copy),
-      label: Text(_copied ? 'Скопировано' : widget.label),
+      label: Text(_copied ? context.l10n.copied : widget.label),
     );
   }
 }

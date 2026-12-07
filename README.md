@@ -1,43 +1,58 @@
-# QR-сканер
+# QR Scanner
 
-Flutter-приложение для Android и iOS: камера с рамкой, которая наезжает на
-QR-код, форма с действиями по типу содержимого и поиск кодов на фото из
-галереи.
+A simple QR code scanner for Android. Point the camera at a code and it locks onto it by itself; then
+it shows what's inside and offers the right action: join the Wi-Fi network, open the link in its app,
+save the contact, add the event to the calendar. It also finds codes on photos and screenshots.
 
-## Как устроено
+No ads and no account. Codes are read on the phone itself, and the history stays on it.
 
-| Путь | Что там |
-|---|---|
-| `lib/src/payload/qr_payload.dart` | Разбор содержимого: ссылка, Wi-Fi, контакт (vCard/MECARD), телефон, SMS, почта, гео, событие, текст |
-| `lib/src/scan/` | Экран камеры, захват кода (`lock_on.dart`), рамка и затемнение (`frame_painter.dart`), пересчёт координат (`geometry.dart`) |
-| `lib/src/gallery/` | Фото из галереи: нормализация (EXIF-поворот, уменьшение), выбор одного из нескольких кодов |
-| `lib/src/result/` | Форма результата и действия |
-| `android/.../MainActivity.kt` | Системные экраны Android: добавить Wi-Fi, контакт, событие |
+<p>
+  <img src="docs/gallery.png" alt="A photo with three QR codes, each one framed" width="200">
+  <img src="docs/wifi.png" alt="A scanned Wi-Fi code: network, security, password and a Connect button" width="200">
+  <img src="docs/app-link.png" alt="A Telegram link when Telegram is not installed: open in browser or install" width="200">
+  <img src="docs/history.png" alt="The history of scanned codes" width="200">
+</p>
 
-Распознавание выполняет mobile_scanner: ML Kit на Android, Vision на iOS.
+## Download
 
-## Команды
+Get `qr-scanner-<version>.apk` from the [latest release](https://github.com/Kiologyn/qr-mobile/releases/latest)
+and open it on the phone. Android will ask to allow installing apps from your browser or file manager the
+first time. Newer releases install over the old one and keep the history.
 
-```sh
-flutter test                 # unit- и widget-тесты, без устройства
-flutter analyze
-flutter run                  # на подключённом Android-телефоне
-flutter build apk --release --split-per-abi
+Android 7.0 or newer. There is no iPhone download yet.
 
-# интеграционные тесты со скриншотами в build/screenshots/
-flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart
-```
+## What it does
 
-## CI (GitHub Actions)
+- **Locks onto the code.** The frame follows the code nearest to the center of the screen and opens it
+  after a moment, so it doesn't grab a neighbor by mistake when there are several codes in view.
+- **Photos and screenshots.** Open a picture from the gallery; if it has several codes, each one gets a
+  frame and you tap the one you need.
+- **The right action for the content:**
 
-| Workflow | Когда запускается | Что делает |
-|---|---|---|
-| `CI` | каждый пуш и PR | format, analyze, тесты, сборка APK (артефакт `apk`) |
-| `Android integration` | пуш в `main`, вручную | эмулятор, настоящий ML Kit, скриншоты (артефакт) |
-| `iOS` | вручную, теги `v*` | симулятор iPhone, тесты, скриншоты, release-сборка без подписи |
+  | Code | What you can do |
+  | --- | --- |
+  | Link | Open, copy, share |
+  | Wi-Fi | Connect, copy the password |
+  | Contact (vCard, MECARD) | Add to contacts |
+  | Phone, SMS, email | Call, write a message or an email |
+  | Location | Open in maps |
+  | Calendar event | Add to the calendar |
+  | App link (Telegram, Viber, WhatsApp, Zoom, Spotify…) | Open in the app; if it isn't installed, open the web version or install it |
+  | Anything else | Shown as text, ready to copy |
 
-Ограничения iOS-симулятора: в нём нет камеры, а распознавание на фото
-(Vision) там не работает. Поэтому в iOS-тестах распознавание подменяется
-заранее известными координатами, а остальное (загрузка фото, UI, форма)
-проверяется по-настоящему. Камеру на iPhone можно проверить только на живом
-устройстве через TestFlight, а для этого нужен Apple Developer Program.
+  The original text of any code is always one tap away.
+- **History.** The history button at the bottom left keeps the codes you scanned. Swipe one away to
+  delete it.
+- **Quick Settings tile.** Add *Scan QR* to the Quick Settings panel (pull down the notification shade →
+  edit) to open the scanner from anywhere. On the lock screen it asks to unlock first.
+- **Safe with odd links.** Links that could run code or reach your files are shown as text and never
+  opened.
+- **Your language and theme.** English, Russian, Spanish, Chinese and Japanese, light and dark, following
+  the system settings. On Android 13 and newer you can pick the app's language separately in the
+  system settings.
+
+## Permissions
+
+- **Camera:** to scan. Without it you can still open codes from photos.
+- **Photos:** only the picture you pick, through the system picker.
+

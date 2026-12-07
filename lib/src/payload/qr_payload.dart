@@ -4,6 +4,8 @@
 /// на Android и iOS результат был одинаковым и покрывался unit-тестами.
 library;
 
+part 'app_link.dart';
+
 sealed class QrPayload {
   const QrPayload(this.raw);
 
@@ -42,8 +44,13 @@ sealed class QrPayload {
     if (upper.startsWith('GEO:')) {
       return GeoPayload.tryParse(raw, text) ?? TextPayload(raw);
     }
+    if (upper.startsWith('INTENT:')) {
+      return AppLinkPayload.fromIntent(raw, text) ?? TextPayload(raw);
+    }
     final url = UrlPayload.tryParse(raw, text);
     if (url != null) return url;
+    final appLink = AppLinkPayload.tryParse(raw, text);
+    if (appLink != null) return appLink;
     if (_emailRe.hasMatch(text)) {
       return EmailPayload(raw, to: text);
     }

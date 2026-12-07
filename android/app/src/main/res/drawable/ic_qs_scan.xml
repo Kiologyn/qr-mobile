@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Создано tool/make_icons.dart: плитка быстрых настроек. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M3,8.5V6.5A3.5,3.5 0 0 1 6.5,3H8.5" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M21,8.5V6.5A3.5,3.5 0 0 0 17.5,3H15.5" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M3,15.5V17.5A3.5,3.5 0 0 0 6.5,21H8.5" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M21,15.5V17.5A3.5,3.5 0 0 1 17.5,21H15.5" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M8.5,7h1.4a1.5,1.5 0 0 1 1.5,1.5v1.4a1.5,1.5 0 0 1 -1.5,1.5h-1.4a1.5,1.5 0 0 1 -1.5,-1.5v-1.4a1.5,1.5 0 0 1 1.5,-1.5zM8.5,8h1.4a0.5,0.5 0 0 1 0.5,0.5v1.4a0.5,0.5 0 0 1 -0.5,0.5h-1.4a0.5,0.5 0 0 1 -0.5,-0.5v-1.4a0.5,0.5 0 0 1 0.5,-0.5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.05,8.7h0.3a0.35,0.35 0 0 1 0.35,0.35v0.3a0.35,0.35 0 0 1 -0.35,0.35h-0.3a0.35,0.35 0 0 1 -0.35,-0.35v-0.3a0.35,0.35 0 0 1 0.35,-0.35z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M14.1,7h1.4a1.5,1.5 0 0 1 1.5,1.5v1.4a1.5,1.5 0 0 1 -1.5,1.5h-1.4a1.5,1.5 0 0 1 -1.5,-1.5v-1.4a1.5,1.5 0 0 1 1.5,-1.5zM14.1,8h1.4a0.5,0.5 0 0 1 0.5,0.5v1.4a0.5,0.5 0 0 1 -0.5,0.5h-1.4a0.5,0.5 0 0 1 -0.5,-0.5v-1.4a0.5,0.5 0 0 1 0.5,-0.5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.65,8.7h0.3a0.35,0.35 0 0 1 0.35,0.35v0.3a0.35,0.35 0 0 1 -0.35,0.35h-0.3a0.35,0.35 0 0 1 -0.35,-0.35v-0.3a0.35,0.35 0 0 1 0.35,-0.35z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M8.5,12.6h1.4a1.5,1.5 0 0 1 1.5,1.5v1.4a1.5,1.5 0 0 1 -1.5,1.5h-1.4a1.5,1.5 0 0 1 -1.5,-1.5v-1.4a1.5,1.5 0 0 1 1.5,-1.5zM8.5,13.6h1.4a0.5,0.5 0 0 1 0.5,0.5v1.4a0.5,0.5 0 0 1 -0.5,0.5h-1.4a0.5,0.5 0 0 1 -0.5,-0.5v-1.4a0.5,0.5 0 0 1 0.5,-0.5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.05,14.3h0.3a0.35,0.35 0 0 1 0.35,0.35v0.3a0.35,0.35 0 0 1 -0.35,0.35h-0.3a0.35,0.35 0 0 1 -0.35,-0.35v-0.3a0.35,0.35 0 0 1 0.35,-0.35z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13.2,12.6h0.6a0.6,0.6 0 0 1 0.6,0.6v0.6a0.6,0.6 0 0 1 -0.6,0.6h-0.6a0.6,0.6 0 0 1 -0.6,-0.6v-0.6a0.6,0.6 0 0 1 0.6,-0.6z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.8,15.2h0.6a0.6,0.6 0 0 1 0.6,0.6v0.6a0.6,0.6 0 0 1 -0.6,0.6h-0.6a0.6,0.6 0 0 1 -0.6,-0.6v-0.6a0.6,0.6 0 0 1 0.6,-0.6z" />
+</vector>

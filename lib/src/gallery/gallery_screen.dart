@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../payload/qr_payload.dart';
 import '../result/result_sheet.dart';
 import '../scan/code_detector.dart';
@@ -27,11 +28,15 @@ class GalleryScreen extends StatefulWidget {
     required this.imagePath,
     this.detector,
     this.loader = _defaultLoader,
+    this.onResult,
   });
 
   final String imagePath;
   final CodeDetector? detector;
   final ImageLoader loader;
+
+  /// Вызывается с содержимым кода, когда открывается форма (для истории).
+  final void Function(String value)? onResult;
 
   @override
   State<GalleryScreen> createState() => _GalleryScreenState();
@@ -80,7 +85,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   Future<void> _open(int index) async {
     setState(() => _selected = index);
-    await showResultSheet(context, QrPayload.parse(_codes![index].value));
+    final value = _codes![index].value;
+    widget.onResult?.call(value);
+    await showResultSheet(context, QrPayload.parse(value));
   }
 
   void _onTap(Offset pos, Size viewSize) {
@@ -167,26 +174,21 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 },
               ),
             if (_error != null)
-              const _Message(
+              _Message(
                 icon: Icons.broken_image_outlined,
-                text: 'Не удалось открыть изображение',
+                text: context.l10n.galleryLoadError,
               )
             else if (image == null || codes == null)
               const Center(child: CircularProgressIndicator())
             else if (codes.isEmpty)
-              const _Message(
-                icon: Icons.qr_code_2,
-                text: 'QR-код на изображении не найден',
-              )
+              _Message(icon: Icons.qr_code_2, text: context.l10n.galleryNoCode)
             else if (codes.length > 1)
               SafeArea(
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: _Pill(
-                      'Найдено кодов: ${codes.length}. Нажмите на нужный',
-                    ),
+                    child: _Pill(context.l10n.galleryPickCode(codes.length)),
                   ),
                 ),
               ),
