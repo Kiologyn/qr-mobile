@@ -1,4 +1,4 @@
-package io.github.kiologyn.qr_mobile
+package com.kiologyn.qr_scanner
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent

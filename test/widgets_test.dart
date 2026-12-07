@@ -2,13 +2,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_mobile/l10n/l10n.dart';
-import 'package:qr_mobile/main.dart';
-import 'package:qr_mobile/src/gallery/gallery_screen.dart';
-import 'package:qr_mobile/src/payload/qr_payload.dart';
-import 'package:qr_mobile/src/result/qr_actions.dart';
-import 'package:qr_mobile/src/result/result_sheet.dart';
-import 'package:qr_mobile/src/scan/code_detector.dart';
+import 'package:qr_scanner/l10n/l10n.dart';
+import 'package:qr_scanner/main.dart';
+import 'package:qr_scanner/src/gallery/gallery_screen.dart';
+import 'package:qr_scanner/src/payload/qr_payload.dart';
+import 'package:qr_scanner/src/result/qr_actions.dart';
+import 'package:qr_scanner/src/result/result_sheet.dart';
+import 'package:qr_scanner/src/scan/code_detector.dart';
 
 class FakeDetector implements CodeDetector {
   FakeDetector(this.codes);

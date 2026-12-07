@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qr_mobile/src/scan/geometry.dart';
-import 'package:qr_mobile/src/scan/lock_on.dart';
+import 'package:qr_scanner/src/scan/geometry.dart';
+import 'package:qr_scanner/src/scan/lock_on.dart';
 
 void main() {
   group('mapPoints', () {

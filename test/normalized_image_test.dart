@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:qr_mobile/src/gallery/normalized_image.dart';
+import 'package:qr_scanner/src/gallery/normalized_image.dart';
 
 void main() {
   testWidgets('прозрачный фон становится белым', (tester) async {
