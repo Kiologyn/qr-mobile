@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:qr/qr.dart' as qr;
 import 'package:qr_mobile/main.dart';
 import 'package:qr_mobile/src/gallery/gallery_screen.dart';
+import 'package:qr_mobile/src/gallery/normalized_image.dart';
 import 'package:qr_mobile/src/history/history_screen.dart';
 import 'package:qr_mobile/src/history/history_store.dart';
 import 'package:qr_mobile/src/payload/qr_payload.dart';
@@ -152,6 +153,33 @@ void main() {
     },
     skip: !_realRecognition,
   );
+
+  testWidgets('код на прозрачном фоне распознаётся после нормализации', (
+    tester,
+  ) async {
+    // Чёрные модули на прозрачном фоне, как в PNG многих генераторов.
+    const value = 'https://example.com/transparent';
+    final code = renderQr(value);
+    final src = img.Image(
+      width: code.width + 240,
+      height: code.height + 240,
+      numChannels: 4,
+    );
+    img.fill(src, color: img.ColorRgba8(0, 0, 0, 0));
+    for (final p in code) {
+      if (p.r < 128) {
+        src.setPixelRgba(p.x + 120, p.y + 120, 0, 0, 0, 255);
+      }
+    }
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/transparent_qr.png')
+      ..writeAsBytesSync(img.encodePng(src));
+
+    final normalized = await NormalizedImage.fromFile(file.path);
+    addTearDown(normalized.dispose);
+    final found = await MobileScannerDetector().detect(normalized.path);
+    expect(found.map((c) => c.value), [value]);
+  }, skip: !_realRecognition);
 
   testWidgets('экран фото: три рамки, выбор кода нажатием', (tester) async {
     final (path, placed) = await makeTestImage();
