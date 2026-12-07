@@ -55,8 +55,8 @@ Future<(String, List<PlacedCode>)> makeTestImage() async {
   img.fill(canvas, color: img.ColorRgb8(235, 235, 230));
   final contents = [
     (const Offset(80, 120), 'https://example.com/first'),
-    (const Offset(640, 760), 'WIFI:T:WPA;S:Дом;P:пароль123;;'),
-    (const Offset(120, 1300), 'Просто текст'),
+    (const Offset(640, 760), 'WIFI:T:WPA;S:Home;P:password123;;'),
+    (const Offset(120, 1300), 'Just some text'),
   ];
   final placed = <PlacedCode>[];
   for (final (pos, value) in contents) {
@@ -185,14 +185,14 @@ void main() {
     final (path, placed) = await makeTestImage();
     await tester.pumpWidget(
       QrApp(
-        locale: const Locale('ru'),
+        locale: const Locale('en'),
         home: GalleryScreen(
           imagePath: path,
           detector: _realRecognition ? null : KnownCodesDetector(placed),
         ),
       ),
     );
-    await pumpUntil(tester, find.text('Найдено кодов: 3. Нажмите на нужный'));
+    await pumpUntil(tester, find.text('Codes found: 3. Tap the one you need'));
     final painter = tester.widget<CustomPaint>(
       find.byKey(const Key('code-frames')),
     );
@@ -208,9 +208,9 @@ void main() {
     await tester.tapAt(Offset(center.dx * scale + dx, center.dy * scale + dy));
     await tester.pumpAndSettle();
 
-    expect(find.text('Сеть Wi-Fi'), findsOneWidget);
-    expect(find.text('Дом'), findsOneWidget);
-    expect(find.text('пароль123'), findsOneWidget);
+    expect(find.text('Wi-Fi network'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('password123'), findsOneWidget);
     await screenshot(tester, '02_wifi_result');
   });
 
@@ -221,7 +221,7 @@ void main() {
     // должен вернуть «не открылось», а форма — предложить замену.
     await tester.pumpWidget(
       QrApp(
-        locale: const Locale('ru'),
+        locale: const Locale('en'),
         home: Scaffold(
           body: ResultSheet(
             payload: QrPayload.parse('tg://resolve?domain=telegram'),
@@ -230,10 +230,10 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Открыть в Telegram'));
-    await pumpUntil(tester, find.text('Приложение Telegram не установлено.'));
-    expect(find.text('Открыть в браузере'), findsOneWidget);
-    expect(find.text('Установить'), findsOneWidget);
+    await tester.tap(find.text('Open in Telegram'));
+    await pumpUntil(tester, find.text('Telegram is not installed.'));
+    expect(find.text('Open in browser'), findsOneWidget);
+    expect(find.text('Install'), findsOneWidget);
     await screenshot(tester, '04_app_link_not_installed');
   });
 
@@ -243,29 +243,29 @@ void main() {
     if (file.existsSync()) file.deleteSync();
     final store = HistoryStore(file: () async => file);
     final now = DateTime.now();
-    await store.add('Просто текст', now: now.subtract(const Duration(days: 3)));
+    await store.add('Just some text', now: now.subtract(const Duration(days: 3)));
     await store.add(
-      'WIFI:T:WPA;S:Дом;P:пароль123;;',
+      'WIFI:T:WPA;S:Home;P:password123;;',
       now: now.subtract(const Duration(days: 1)),
     );
     await store.add('tg://resolve?domain=telegram', now: now);
     await store.add('https://example.com/first', now: now);
     await tester.pumpWidget(
       QrApp(
-        locale: const Locale('ru'),
+        locale: const Locale('en'),
         home: HistoryScreen(store: store),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('https://example.com/first'), findsOneWidget);
-    expect(find.text('Дом'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     await screenshot(tester, '05_history');
   });
 
   testWidgets('приложение запускается, есть кнопки галереи и истории', (
     tester,
   ) async {
-    await tester.pumpWidget(const QrApp(locale: Locale('ru')));
+    await tester.pumpWidget(const QrApp(locale: Locale('en')));
     await tester.pump(const Duration(seconds: 2));
     expect(find.byKey(const Key('gallery-button')), findsOneWidget);
     expect(find.byKey(const Key('history-button')), findsOneWidget);

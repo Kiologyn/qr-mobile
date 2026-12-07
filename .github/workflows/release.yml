@@ -1,0 +1,107 @@
+# A pushed tag v<version> (the version in pubspec.yaml, without +build) builds the Android APK,
+# signs it with the release key and publishes a GitHub release. A tag with a suffix
+# (v0.2.0-beta.1) makes a pre-release.
+#
+# Run by hand (Actions → Release → Run workflow, or `gh workflow run release.yml --ref dev`):
+# a dry run of the same build that publishes nothing; the APK is attached to the run.
+#
+# Secrets: ANDROID_KEYSTORE_BASE64 (the .jks, base64), ANDROID_KEYSTORE_PASSWORD (store and key),
+# ANDROID_KEY_ALIAS. A dry run without them signs with the debug key.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # the release
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PUBLISH: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag and the release key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          if [ "$PUBLISH" = true ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the version $version in pubspec.yaml"
+            exit 1
+          fi
+          if [ -z "$KEYSTORE" ]; then
+            if [ "$PUBLISH" = true ]; then
+              echo "::error::The secret ANDROID_KEYSTORE_BASE64 is missing: the release must be signed with the release key"
+              exit 1
+            fi
+            echo "::warning::No release key: this dry run is signed with the debug key"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          case "$version" in *-*) echo "PRERELEASE=true" >> "$GITHUB_ENV" ;; *) echo "PRERELEASE=false" >> "$GITHUB_ENV" ;; esac
+
+      - name: Write the release key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [ -n "$KEYSTORE" ] || exit 0
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$PASSWORD" "$ALIAS" "$PASSWORD" > android/key.properties
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Build the APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+          mkdir out
+          cp build/app/outputs/flutter-apk/app-release.apk "out/qr-scanner-$VERSION.apk"
+
+      - name: Check the signature
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "out/qr-scanner-$VERSION.apk" | tee cert.txt
+          ls -l out
+          rm -f android/key.properties
+
+      - name: Publish the release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--title "QR Scanner $VERSION" --generate-notes --verify-tag)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$TAG" out/* "${flags[@]}"
+
+      - name: Attach the APK to the run (dry run)
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qr-scanner-${{ env.VERSION }}
+          path: out/
+          if-no-files-found: error
